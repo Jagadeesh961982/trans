@@ -1,0 +1,32 @@
+@import "tailwindcss";
+@plugin "tailwindcss-react-aria-components";
+
+@theme {
+  --font-family-sans: Inter, system-ui, -apple-system, sans-serif;
+
+  --color-brand-25:  #f5f8ff;
+  --color-brand-50:  #eff4ff;
+  --color-brand-100: #d1e0ff;
+  --color-brand-200: #b2ccff;
+  --color-brand-300: #84adff;
+  --color-brand-400: #528bff;
+  --color-brand-500: #2970ff;
+  --color-brand-600: #155eef;
+  --color-brand-700: #004eeb;
+  --color-brand-800: #0040c1;
+  --color-brand-900: #00359e;
+}
+
+@layer base {
+  body {
+    @apply font-sans bg-gray-50 text-gray-900;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin::-webkit-scrollbar        { width: 4px; }
+  .scrollbar-thin::-webkit-scrollbar-track  { background: transparent; }
+  .scrollbar-thin::-webkit-scrollbar-thumb  { background: #e4e7ec; border-radius: 2px; }
+  .scrollbar-hide::-webkit-scrollbar        { display: none; }
+  .scrollbar-hide                           { -ms-overflow-style: none; scrollbar-width: none; }
+}

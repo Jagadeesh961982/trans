@@ -1,0 +1,139 @@
+Our Understanding of the Requirements 
+
+ 
+
+User Authentication and Login 
+
+The system shall provide secure authentication for users to access the platform based on their assigned roles. Users from Banking teams, Business teams, and administrative teams will be able to log in using their authorized credentials. 
+
+ 
+
+Transaction Visibility for Banking and Business Users 
+
+The system shall allow Banking and Business users to access and view transactions relevant to them. Banking users will have visibility into the full list of unmatched bank transactions across all accounts. Business users will only be able to view transactions that have been explicitly assigned to them or their respective business units. 
+
+ 
+
+Transaction Detail View 
+
+The system shall provide the ability for Banking and Business users to open and view detailed information for a specific transaction. When a user selects a transaction, a detailed view or investigation panel will be displayed containing all relevant attributes and actions associated with the transaction. 
+
+ 
+
+Transaction Allocation by Banking Users 
+
+The system shall allow Banking users to allocate transactions to appropriate Business users for investigation and resolution. 
+
+ 
+
+Transaction Splitting and Allocation 
+
+The system shall support the ability for Banking users to split a single transaction into multiple sub-transactions when a transaction needs to be allocated across multiple business entities or users. 
+
+ 
+
+Business User Search During Allocation 
+
+The system shall provide Banking users with a searchable directory of Business users to facilitate efficient allocation. 
+
+ 
+
+Business/Banking User Communication 
+
+The system shall provide Banking/Business users to tag users with @ in comments section for further clarifications. 
+
+ 
+
+Business User Transaction Investigation 
+
+The system shall enable Business users to perform investigation activities on transactions assigned to them. Business users will be able to open assigned transactions and provide allocation details necessary for reconciliation and processing. 
+
+ 
+
+Peer-to-Peer Reassignment by Business Users 
+
+The system shall allow Business users to reassign transactions to other Business users if the transaction has been incorrectly allocated or requires investigation by another team.When performing reassignment, the user will be required to provide a reason for reassignment. 
+
+ 
+
+User Management by Admin Users 
+
+The system shall provide administrative capabilities for managing user access and permissions. 
+
+ 
+
+Transaction History and Audit Trail 
+
+The system shall maintain a comprehensive and immutable audit trail of all actions performed on each transaction. Admin users will be able to view the complete history of transactions, including all changes made throughout the lifecycle of the transaction. 
+
+ 
+
+Administrative Dashboards and Analytics 
+
+The system shall provide dashboards for Admin users to monitor transaction processing and operational performance. The dashboards will provide insights into transaction volumes, task status, and operational efficiency. 
+
+ 
+
+Technical Approach 
+
+ 
+
+The platform will adopt a DSL-driven architecture to externalize organizational hierarchies, RBAC checks, dynamic forms and business rules from application code into configurable metadata. Workflow states, routing rules, validations, and hierarchies (e.g., Business Units, Departments, Teams) will be defined through a DSL configuration layer stored in the platform’s configuration repository, enabling dynamic changes without code deployments. 
+
+  
+
+The solution will be built using a React to deliver modular, independently deployable UI components with a responsive user experience. The backend will be implemented using Java Spring Boot microservices, enabling scalable, loosely coupled services for key capabilities such as workflow orchestration, transaction management, user management, and audit logging. 
+
+  
+
+This architecture ensures high scalability, modularity, and independent service deployment while allowing the platform to dynamically support evolving organizational hierarchies, user structures, and routing rules through configuration. 
+
+  
+
+The platform will also support multi-tenancy, where each tenant maintains isolated configurations, hierarchies, and workflow definitions within the DSL layer while sharing the underlying infrastructure. This approach enables rapid onboarding of new tenants, flexible configuration management, and efficient resource utilization. 
+
+ 
+
+Tech Stack 
+
+Frontend 
+
+Web Application: React.js 
+
+Admin Portal: React.js with Material-UI/Ant Design/ High Radius Preferred 
+
+Backend 
+
+Application Framework: Java Spring Boot (Microservices architecture) 
+
+API Gateway: Spring Cloud Gateway 
+
+Authentication: Spring Security with JWT/ Highradius Preferred 
+
+Database & Storage 
+
+Primary Database: PostgreSQL 
+
+File Storage: MinIO (self-hosted alternative) 
+
+Non-Functional Requirements 
+
+DSL Driven Configuration: Implement a DSL-driven configuration framework to dynamically define state transitions, access rules, and allocation logic without requiring application code changes. 
+
+Configurability: Enable high system configurability through centralized configuration management for user mappings, dashboard metrics, aging buckets. 
+
+RBAC: Implement Role-Based Access Control (RBAC) with role-level and row-level permissions to ensure users can only access transactions, actions, and features based on their assigned roles and business units. 
+
+Security: Implement JWT-based authentication with MFA, RBAC authorization, end-to-end encryption (TLS 1.3, AES-256) and API security 
+
+Scalability: Microservices must scale horizontally via Kubernetes auto-scaling, with database read replicas and unlimited cloud storage capacity 
+
+Maintainability: Modular microservices architecture with test coverage, comprehensive documentation, and centralized structured logging 
+
+Portability: Cloud-agnostic architecture deployable on AWS/GCP/Azure, fully containerized with Docker, and database-independent using JPA/Hibernate 
+
+Data Management: ACID transactions for integrity, configurable retention policies, daily automated backups (30-day retention), and complete audit trails 
+
+Integration: RESTful APIs with OpenAPI 3.0 specs, plugin architecture for extensibility, webhook support. 
+
+ 

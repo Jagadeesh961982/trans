@@ -1,0 +1,41 @@
+FIELD,DESCRIPTION,Manual Update Allowed (Y/N),Composite key? (Y/N),Mandatory to Update,Header
+Task Id,Hash Key plus Data Source Code plus Date. Will be mapped in LiveCube Explorer,N,Y,N,Y
+Type,"Bank/Cashbook/Partial/CC,SUP,other",N,N,N,
+Business Unit,Filled by the tagging engine based on bank account,N,N,N,Y
+Entity and Nominal,Filled by the tagging engine based on bank account,N,N,N,
+Bank Account,Will be mapped in LiveCube Explorer,N,N,N,Y
+Account Currency,Will be mapped in LiveCube Explorer,N,N,N,
+Match Id/Reference,Will be mapped in LiveCube Explorer,N,N,N,Y
+Variance Amount,Will be mapped in LiveCube Explorer,N,N,N,Y
+Unique Identifier from system (ERP),Will be mapped in LiveCube Explorer,N,N,N,
+Data Source,Will be mapped in LiveCube Explorer,N,N,N,
+Date,Will be mapped in LiveCube Explorer,N,N,N,
+Total Transaction  Amount,Will be mapped in LiveCube Explorer,N,N,N,
+Open/Unallocated Value,Will be mapped in LiveCube Explorer,N,N,N,
+DR/CR,Will be mapped in LiveCube Explorer,N,N,N,
+Bank reference,Will be mapped in LiveCube Explorer,N,N,N,
+Narrative,Will be mapped in LiveCube Explorer,N,N,N,
+Customer reference,Will be mapped in LiveCube Explorer,N,N,N,
+TRN type,Will be mapped in LiveCube Explorer,N,N,N,
+Transaction ID,Will be mapped in LiveCube Explorer,N,N,N,
+Data Source,Will be mapped in LiveCube Explorer,N,N,N,
+Transaction Date,Will be mapped in LiveCube Explorer,N,N,N,
+Transaction Reference,Will be mapped in LiveCube Explorer,N,N,N,
+Description,Will be mapped in LiveCube Explorer,N,N,N,
+Policy/Claim Id,Will be mapped in LiveCube Explorer,N,N,N,
+Additional Reference,Will be mapped in LiveCube Explorer,N,N,N,
+Currency,Will be mapped in LiveCube Explorer,N,N,N,
+Amount,Will be mapped in LiveCube Explorer,N,N,N,
+Account Amount,Will be mapped in LiveCube Explorer,N,N,N,
+Value Date,Will be mapped in LiveCube Explorer,N,N,N,
+Transaction Method,Will be mapped in LiveCube Explorer,N,N,N,
+Transaction Type,Will be mapped in LiveCube Explorer,N,N,N,
+Source,Will be mapped in LiveCube Explorer,N,N,N,
+Allocation Details/Matching Reference,Manual column for allocation details,Y,N,Y,
+Allocation Currency,Manual column for allocation currency,Y,N,N,
+Allocation Currency Amount,Manual column for amount,Y,N,N,
+Responsible Team,Dropdown List,Y,N,Y,
+Assigned to,Dropdown List,Y,N,Y,Y
+Transaction Status User Updated,The preparer can change the status manually,Y,N,N,
+Transaction Status from System,The status changes according to the actions taken by user,N,N,N,
+Return to Source,Manual column for return to source,Y,N,N,
