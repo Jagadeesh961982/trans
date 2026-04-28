@@ -51,8 +51,15 @@ export function UiSearchField({ className = '', inputClassName = '', value, onCh
 
 export function UiCheckbox({ children, className = '', ...props }) {
   return (
-    <Checkbox {...props} className={`inline-flex items-center gap-2 ${className}`}>
-      <div className="h-4 w-4 rounded border border-gray-300 bg-white data-[selected]:bg-brand-600 data-[selected]:border-brand-600" />
+    <Checkbox {...props} className={`group inline-flex items-center gap-2 cursor-pointer ${className}`}>
+      <div className="flex h-4 w-4 items-center justify-center rounded border border-gray-300 bg-white transition-colors group-data-[selected]:bg-brand-600 group-data-[selected]:border-brand-600 group-data-[indeterminate]:bg-brand-600 group-data-[indeterminate]:border-brand-600">
+        <svg className="hidden group-data-[selected]:block w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 12 12">
+          <path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+        <svg className="hidden group-data-[indeterminate]:block w-2.5 h-2 text-white" fill="none" viewBox="0 0 12 8">
+          <path d="M2 4h8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
+        </svg>
+      </div>
       {children ? <span className="text-sm text-gray-700">{children}</span> : null}
     </Checkbox>
   );

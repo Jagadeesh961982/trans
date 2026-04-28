@@ -440,8 +440,8 @@ export default function UiTable({
         </p>
         <div className="flex items-center gap-2">
           <UiButton
-            disabled={page === 1}
-            onPress={() => (isControlledPaging ? onPageChange(page - 1) : setLocalPage(p => p - 1))}
+            isDisabled={page <= 1}
+            onPress={() => (isControlledPaging ? onPageChange(Math.max(1, page - 1)) : setLocalPage(p => Math.max(1, p - 1)))}
             className="px-3.5 py-2 text-sm font-medium text-gray-600 bg-white disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
           >
             Previous
@@ -460,8 +460,8 @@ export default function UiTable({
             ))}
           </div>
           <UiButton
-            disabled={page === totalPages}
-            onPress={() => (isControlledPaging ? onPageChange(page + 1) : setLocalPage(p => p + 1))}
+            isDisabled={page >= totalPages}
+            onPress={() => (isControlledPaging ? onPageChange(Math.min(totalPages, page + 1)) : setLocalPage(p => Math.min(totalPages, p + 1)))}
             className="px-3.5 py-2 text-sm font-medium text-gray-600 bg-white disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
           >
             Next

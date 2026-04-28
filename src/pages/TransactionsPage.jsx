@@ -4,7 +4,8 @@ import Header from '../components/Header';
 import StatsCards from '../components/StatsCards';
 import UiTable from '../components/UiTable';
 import TransactionDetail from '../components/TransactionDetail';
-import { getTransactions, getColumnConfig } from '../services/mockApi';
+import { getTransactions as getMockTransactions } from '../services/mockApi';
+import { getColumnConfig, getTransactions } from '../services/api';
 import { enrichColumns } from '../config/columnRenderers';
 import { useAuth } from '../context/AuthContext';
 
@@ -85,12 +86,12 @@ export default function TransactionsPage() {
     try {
       const tabType = ALL_TABS.find(t => t.id === activeTab)?.type || '';
       const [paged, allStats, ...counts] = await Promise.all([
-        // Pass `fields` so the backend projects only the columns we need
-        getTransactions({ page, limit: 8, search, type: tabType, ...scopeFilter, fields: requestedFields }),
-        // Stats data: no field filter — StatsCards needs full object
-        getTransactions({ page: 1, limit: 500, ...scopeFilter }),
-        // Tab counts: just need totals, no fields needed
-        ...ALL_TABS.map(t => getTransactions({ page: 1, limit: 1, type: t.type, ...scopeFilter })),
+        // Real API: sends fieldIds so the backend projects only the requested columns
+        getTransactions({ page, limit: 10, search, type: tabType, ...scopeFilter, fields: requestedFields, appRole: currentUser.role }),
+        // Mock: StatsCards needs the full denormalized object; switch when backend supports it
+        getMockTransactions({ page: 1, limit: 500, ...scopeFilter }),
+        // Mock: just need totals per tab
+        ...ALL_TABS.map(t => getMockTransactions({ page: 1, limit: 1, type: t.type, ...scopeFilter })),
       ]);
       setRows(paged.data || []);
       setTotalPages(paged.totalPages || 1);

@@ -14,12 +14,27 @@ import InvestigationModal from './business/InvestigationModal';
 
 const fmt = n => new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n || 0);
 
+// UntitledUI-style detail table wrapper
+function DetailTable({ children }) {
+  return (
+    <div className="overflow-hidden rounded-xl ring-1 ring-gray-200">
+      <table className="w-full">
+        <tbody className="divide-y divide-gray-100">{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
 function DetailRow({ label, value, mono }) {
   return (
-    <div className="flex items-start justify-between py-2.5 border-b border-gray-100 last:border-0">
-      <span className="text-xs font-medium text-gray-500 w-44 flex-shrink-0">{label}</span>
-      <span className={`text-sm text-gray-900 text-right ${mono ? 'font-mono text-xs' : ''}`}>{value ?? '—'}</span>
-    </div>
+    <tr className="hover:bg-gray-50 transition-colors">
+      <td className="px-4 py-2.5 text-xs font-medium text-gray-500 whitespace-nowrap w-48 align-top">
+        {label}
+      </td>
+      <td className={`px-4 py-2.5 text-sm text-gray-900 text-right align-top ${mono ? 'font-mono text-xs' : ''}`}>
+        {value ?? '—'}
+      </td>
+    </tr>
   );
 }
 
@@ -133,80 +148,84 @@ export default function TransactionDetail({ transaction: initialTx, onClose, onM
             ) : (
               <>
                 {/* Core details */}
-                <div className="px-6 pt-5 pb-2">
+                <div className="px-6 pt-5 pb-3">
                   <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Transaction Details</p>
-                  <DetailRow label="Business Unit"    value={displayTx?.businessUnit} />
-                  <DetailRow label="Entity / Nominal" value={displayTx?.entity} />
-                  <DetailRow label="Bank Account"     value={displayTx?.bankAccount} mono />
-                  <DetailRow label="Data Source"      value={displayTx?.dataSource} />
-                  <DetailRow label="Date"             value={displayTx?.date} />
-                  {displayTx?.type === 'Bank' && <>
-                    <DetailRow label="ERP Identifier"  value={displayTx?.erpId} mono />
-                    <DetailRow label="Bank Reference"  value={displayTx?.bankRef} mono />
-                    <DetailRow label="Customer Ref"    value={displayTx?.customerRef} mono />
-                    <DetailRow label="Payer Name"      value={displayTx?.payerName} />
-                    <DetailRow label="TRN Type"        value={displayTx?.trnType} />
-                    <DetailRow label="Origin Currency" value={displayTx?.originCurrency} />
-                    <DetailRow label="Unallocated"     value={`${fmt(displayTx?.unallocatedValue)} ${displayTx?.currency}`} />
-                    <DetailRow label="Add. Info (Other Sources)" value={displayTx?.otherInfo} />
-                    <DetailRow label="Return to Source" value={displayTx?.returnToSource} />
-                    {(isBanking || isAdmin) && <>
-                      <DetailRow label="Add. Info (Bank) ★" value={displayTx?.additionalInfo} />
-                      <DetailRow label="System Alloc. Ref ★" value={displayTx?.sysAllocRef} mono />
+                  <DetailTable>
+                    <DetailRow label="Business Unit"    value={displayTx?.businessUnit} />
+                    <DetailRow label="Entity / Nominal" value={displayTx?.entity} />
+                    <DetailRow label="Bank Account"     value={displayTx?.bankAccount} mono />
+                    <DetailRow label="Data Source"      value={displayTx?.dataSource} />
+                    <DetailRow label="Date"             value={displayTx?.date} />
+                    {displayTx?.type === 'Bank' && <>
+                      <DetailRow label="ERP Identifier"  value={displayTx?.erpId} mono />
+                      <DetailRow label="Bank Reference"  value={displayTx?.bankRef} mono />
+                      <DetailRow label="Customer Ref"    value={displayTx?.customerRef} mono />
+                      <DetailRow label="Payer Name"      value={displayTx?.payerName} />
+                      <DetailRow label="TRN Type"        value={displayTx?.trnType} />
+                      <DetailRow label="Origin Currency" value={displayTx?.originCurrency} />
+                      <DetailRow label="Unallocated"     value={`${fmt(displayTx?.unallocatedValue)} ${displayTx?.currency}`} />
+                      <DetailRow label="Add. Info (Other Sources)" value={displayTx?.otherInfo} />
+                      <DetailRow label="Return to Source" value={displayTx?.returnToSource} />
+                      {(isBanking || isAdmin) && <>
+                        <DetailRow label="Add. Info (Bank) ★" value={displayTx?.additionalInfo} />
+                        <DetailRow label="System Alloc. Ref ★" value={displayTx?.sysAllocRef} mono />
+                      </>}
                     </>}
-                  </>}
-                  {displayTx?.type === 'Cashbook' && <>
-                    <DetailRow label="Transaction ID"  value={displayTx?.transactionId} mono />
-                    <DetailRow label="Transaction Ref" value={displayTx?.transactionRef} mono />
-                    <DetailRow label="Policy / Claim"  value={displayTx?.policyClaimId} mono />
-                    <DetailRow label="Value Date"      value={displayTx?.valueDate} />
-                    <DetailRow label="Method"          value={displayTx?.transactionMethod} />
-                    <DetailRow label="Type"            value={displayTx?.transactionType} />
-                    <DetailRow label="Account Amount"  value={`${fmt(displayTx?.accountAmount)} ${displayTx?.currency}`} />
-                    <DetailRow label="Policy/Claim/Invoice No." value={displayTx?.ledgerRef} mono />
-                    <DetailRow label="Bank Stmt Date"  value={displayTx?.bankStatementDate} />
-                    <DetailRow label="Bank Stmt Ref"   value={displayTx?.bankStatementRef} mono />
-                    <DetailRow label="Void/Cancel/Reverse" value={displayTx?.voidCancelReverse} />
-                    {displayTx?.voidCancelReverse === 'Yes' && <DetailRow label="Reason" value={displayTx?.reason} />}
-                  </>}
-                  {displayTx?.type === 'Partial' && <>
-                    <DetailRow label="Match ID / Ref"  value={displayTx?.matchIdRef} mono />
-                    <DetailRow label="Variance Amount" value={`${fmt(displayTx?.varianceAmount)} ${displayTx?.currency}`} />
-                    <DetailRow label="Bank Reference"  value={displayTx?.bankRef} mono />
-                    <DetailRow label="Return to Source" value={displayTx?.returnToSource} />
-                  </>}
-                  {displayTx?.type === 'CC/SUP' && <>
-                    <DetailRow label="Transaction ID"  value={displayTx?.transactionId} mono />
-                    <DetailRow label="Type"            value={displayTx?.transactionType} />
-                    <DetailRow label="Method"          value={displayTx?.transactionMethod} />
-                    <DetailRow label="Policy / Claim"  value={displayTx?.policyClaimId} mono />
-                    <DetailRow label="Policy/Claim/Invoice No." value={displayTx?.ledgerRef} mono />
-                    <DetailRow label="Bank Stmt Date"  value={displayTx?.bankStatementDate} />
-                    <DetailRow label="Bank Stmt Ref"   value={displayTx?.bankStatementRef} mono />
-                  </>}
+                    {displayTx?.type === 'Cashbook' && <>
+                      <DetailRow label="Transaction ID"  value={displayTx?.transactionId} mono />
+                      <DetailRow label="Transaction Ref" value={displayTx?.transactionRef} mono />
+                      <DetailRow label="Policy / Claim"  value={displayTx?.policyClaimId} mono />
+                      <DetailRow label="Value Date"      value={displayTx?.valueDate} />
+                      <DetailRow label="Method"          value={displayTx?.transactionMethod} />
+                      <DetailRow label="Type"            value={displayTx?.transactionType} />
+                      <DetailRow label="Account Amount"  value={`${fmt(displayTx?.accountAmount)} ${displayTx?.currency}`} />
+                      <DetailRow label="Policy/Claim/Invoice No." value={displayTx?.ledgerRef} mono />
+                      <DetailRow label="Bank Stmt Date"  value={displayTx?.bankStatementDate} />
+                      <DetailRow label="Bank Stmt Ref"   value={displayTx?.bankStatementRef} mono />
+                      <DetailRow label="Void/Cancel/Reverse" value={displayTx?.voidCancelReverse} />
+                      {displayTx?.voidCancelReverse === 'Yes' && <DetailRow label="Reason" value={displayTx?.reason} />}
+                    </>}
+                    {displayTx?.type === 'Partial' && <>
+                      <DetailRow label="Match ID / Ref"  value={displayTx?.matchIdRef} mono />
+                      <DetailRow label="Variance Amount" value={`${fmt(displayTx?.varianceAmount)} ${displayTx?.currency}`} />
+                      <DetailRow label="Bank Reference"  value={displayTx?.bankRef} mono />
+                      <DetailRow label="Return to Source" value={displayTx?.returnToSource} />
+                    </>}
+                    {displayTx?.type === 'CC/SUP' && <>
+                      <DetailRow label="Transaction ID"  value={displayTx?.transactionId} mono />
+                      <DetailRow label="Type"            value={displayTx?.transactionType} />
+                      <DetailRow label="Method"          value={displayTx?.transactionMethod} />
+                      <DetailRow label="Policy / Claim"  value={displayTx?.policyClaimId} mono />
+                      <DetailRow label="Policy/Claim/Invoice No." value={displayTx?.ledgerRef} mono />
+                      <DetailRow label="Bank Stmt Date"  value={displayTx?.bankStatementDate} />
+                      <DetailRow label="Bank Stmt Ref"   value={displayTx?.bankStatementRef} mono />
+                    </>}
+                  </DetailTable>
                 </div>
 
                 {/* Assignment */}
-                <div className="px-6 pt-3 pb-2">
+                <div className="px-6 pt-3 pb-3">
                   <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Assignment</p>
-                  <DetailRow label="Assigned To"      value={displayTx?.assignedToName} />
-                  <DetailRow label="Business Unit"    value={displayTx?.assignedToBU} />
-                  <DetailRow label="Workflow Status"  value={displayTx?.workflowStatus} />
-                  {displayTx?.workflowStatus === 'RESOLVED' && <>
-                    {(displayTx?.type === 'Bank' || displayTx?.type === 'Partial') && <>
-                      <DetailRow label="Allocation Amt"   value={displayTx?.allocationAmount ? `${fmt(displayTx.allocationAmount)} ${displayTx.allocationCurrency}` : null} />
-                      <DetailRow label="Allocation Notes" value={displayTx?.allocationDetails} />
-                    </>}
-                    {(displayTx?.type === 'Cashbook' || displayTx?.type === 'CC/SUP') && <>
-                      <DetailRow label="Policy/Claim/Invoice No." value={displayTx?.ledgerRef} mono />
-                      <DetailRow label="Bank Stmt Date"   value={displayTx?.bankStatementDate} />
-                      <DetailRow label="Bank Stmt Ref"    value={displayTx?.bankStatementRef} mono />
-                      {displayTx?.type === 'Cashbook' && <>
-                        <DetailRow label="Void/Cancel/Reverse" value={displayTx?.voidCancelReverse} />
-                        {displayTx?.voidCancelReverse === 'Yes' && <DetailRow label="Reason" value={displayTx?.reason} />}
+                  <DetailTable>
+                    <DetailRow label="Assigned To"      value={displayTx?.assignedToName} />
+                    <DetailRow label="Business Unit"    value={displayTx?.assignedToBU} />
+                    <DetailRow label="Workflow Status"  value={displayTx?.workflowStatus} />
+                    {displayTx?.workflowStatus === 'RESOLVED' && <>
+                      {(displayTx?.type === 'Bank' || displayTx?.type === 'Partial') && <>
+                        <DetailRow label="Allocation Amt"   value={displayTx?.allocationAmount ? `${fmt(displayTx.allocationAmount)} ${displayTx.allocationCurrency}` : null} />
+                        <DetailRow label="Allocation Notes" value={displayTx?.allocationDetails} />
+                      </>}
+                      {(displayTx?.type === 'Cashbook' || displayTx?.type === 'CC/SUP') && <>
+                        <DetailRow label="Policy/Claim/Invoice No." value={displayTx?.ledgerRef} mono />
+                        <DetailRow label="Bank Stmt Date"   value={displayTx?.bankStatementDate} />
+                        <DetailRow label="Bank Stmt Ref"    value={displayTx?.bankStatementRef} mono />
+                        {displayTx?.type === 'Cashbook' && <>
+                          <DetailRow label="Void/Cancel/Reverse" value={displayTx?.voidCancelReverse} />
+                          {displayTx?.voidCancelReverse === 'Yes' && <DetailRow label="Reason" value={displayTx?.reason} />}
+                        </>}
                       </>}
                     </>}
-                  </>}
+                  </DetailTable>
                 </div>
 
                 {/* Comments */}

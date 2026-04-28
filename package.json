@@ -21,8 +21,7 @@
     "recharts": "^3.8.1",
     "tailwind-merge": "^3.5.0",
     "tailwindcss-animate": "^1.0.7",
-    "tailwindcss-react-aria-components": "^2.1.0",
-    "untitledui": "^0.1.61"
+    "tailwindcss-react-aria-components": "^2.1.0"
   },
   "devDependencies": {
     "@types/react": "^18.3.1",
