@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   ArrowNarrowUp, ArrowNarrowDown,
   DotsHorizontal, Eye, ArrowRight,
@@ -257,6 +257,11 @@ export default function UiTable({
     () => new Set(columns.filter(c => c.isHeader !== false).map(c => c.key))
   );
 
+  // Sync visible columns whenever the column config changes (e.g. after DSL fetch)
+  useEffect(() => {
+    setVisibleKeys(new Set(columns.filter(c => c.isHeader !== false).map(c => c.key)));
+  }, [columns]);
+
   const isControlledPaging = typeof controlledPage === 'number' && typeof controlledTotalPages === 'number' && typeof onPageChange === 'function';
   const page = isControlledPaging ? controlledPage : localPage;
   const visibleCols   = columns.filter(c => visibleKeys.has(c.key));
@@ -349,7 +354,7 @@ export default function UiTable({
                   className={`px-3 py-3 whitespace-nowrap text-xs font-medium text-gray-500 uppercase tracking-wide group
                     ${col.sortable ? 'cursor-pointer select-none hover:text-gray-700' : ''}
                     ${col.align === 'right' ? 'text-right' : 'text-left'}`}
-                  onClick={col.sortable ? () => handleSort(col.key) : undefined}
+                  onClick={col.sortable ? () => handleSort(col.dataKey ?? col.key) : undefined}
                 >
                   <div className={`inline-flex items-center gap-1 ${col.align === 'right' ? 'flex-row-reverse' : ''}`}>
                     {col.label}
@@ -357,7 +362,7 @@ export default function UiTable({
                       <span className="text-red-500 font-bold leading-none" title="Mandatory field">*</span>
                     )}
                     <SourceIcon source={col.source} />
-                    {col.sortable && <SortIcon colKey={col.key} sortKey={sortKey} sortDir={sortDir} />}
+                    {col.sortable && <SortIcon colKey={col.dataKey ?? col.key} sortKey={sortKey} sortDir={sortDir} />}
                   </div>
                 </th>
               ))}
@@ -405,7 +410,7 @@ export default function UiTable({
                         onClick={col.stopPropagation ? e => e.stopPropagation() : undefined}
                       >
                         {col.render ? col.render(tx) : (
-                          <span className="text-sm text-gray-600">{tx[col.key] ?? '—'}</span>
+                          <span className="text-sm text-gray-600">{tx[col.dataKey ?? col.key] ?? '—'}</span>
                         )}
                       </td>
                     ))}

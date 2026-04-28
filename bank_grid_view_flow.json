@@ -1,0 +1,491 @@
+{
+  "uniqueIdentifier": "DATA_INGESTION.FILE-LIST/GRID",
+  "tableName": "Bank",
+  "bankTransactionDetailsConfig": [
+    {
+      "label": "Task Id",
+      "fieldId": "taskId",
+      "type": "string",
+      "description": "Hash Key + Data Source Code + Date. System-generated. Forms part of the composite primary key.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Type",
+      "fieldId": "type",
+      "type": "enum",
+      "description": "Transaction type. System-populated on ingestion.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Unique Identifier from system (ERP)",
+      "fieldId": "uniqueIdentifierErp",
+      "type": "string",
+      "description": "Mapped from ERP / LiveCube Explorer. System-populated only.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Data Source",
+      "fieldId": "dataSource",
+      "type": "string",
+      "description": "Source system identifier. Forms part of the composite primary key alongside task_id.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Business Unit",
+      "fieldId": "businessUnit",
+      "type": "string",
+      "description": "Auto-filled by the tagging engine based on bank account mapping. Not user-editable.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Entity and Nominal",
+      "fieldId": "entityAndNominal",
+      "type": "string",
+      "description": "Auto-filled by the tagging engine based on bank account mapping.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Bank Account",
+      "fieldId": "bankAccount",
+      "type": "string",
+      "description": "Bank account identifier. Mapped from LiveCube Explorer.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Account Currency",
+      "fieldId": "accountCurrency",
+      "type": "string",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Bank Code",
+      "fieldId": "bankCode",
+      "type": "string",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Date",
+      "fieldId": "date",
+      "type": "date",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Total Transaction Amount",
+      "fieldId": "totalTransactionAmount",
+      "type": "number",
+      "description": "Full transaction amount as received from the bank. Reference value for split validation.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Open/Unallocated Value",
+      "fieldId": "openUnallocatedValue",
+      "type": "number",
+      "description": "Remaining unallocated portion of the transaction. Updated by the system as allocations are made.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "DR/CR",
+      "fieldId": "drCr",
+      "type": "enum",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Bank Reference",
+      "fieldId": "bankReference",
+      "type": "string",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Narrative",
+      "fieldId": "narrative",
+      "type": "string",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Customer Reference",
+      "fieldId": "customerReference",
+      "type": "string",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "TRN Type",
+      "fieldId": "trnType",
+      "type": "string",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Additional Information from Bank",
+      "fieldId": "additionalInfoFromBank",
+      "type": "textarea",
+      "description": "Free-text field for Banking Users to capture supplementary information received from the bank.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_WRITE",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Transaction Origination Currency",
+      "fieldId": "transactionOriginationCurrency",
+      "type": "string",
+      "description": "ISO 4217 currency code for the originating currency. Supervisors can enter manually; also populated by the tagging engine.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "HIDDEN",
+        "SUPERVISOR":    "READ_WRITE",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Payer name",
+      "fieldId": "payerName",
+      "type": "string",
+      "description": "Name of the payer. Can be entered manually by any operational user or auto-populated by the tagging engine.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_WRITE",
+        "BUSINESS_USER": "READ_WRITE",
+        "SUPERVISOR":    "READ_WRITE",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Additional Information from Other Sources",
+      "fieldId": "additionalInfoFromOtherSources",
+      "type": "textarea",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_WRITE",
+        "BUSINESS_USER": "READ_WRITE",
+        "SUPERVISOR":    "READ_WRITE",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Allocation Details",
+      "fieldId": "allocationDetails",
+      "type": "textarea",
+      "description": "Core reconciliation details. Must be completed before a transaction can be submitted for review or resolved.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_WRITE",
+        "BUSINESS_USER": "READ_WRITE",
+        "SUPERVISOR":    "READ_WRITE",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Allocation Currency",
+      "fieldId": "allocationCurrency",
+      "type": "string",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_WRITE",
+        "BUSINESS_USER": "READ_WRITE",
+        "SUPERVISOR":    "READ_WRITE",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Allocation Currency Amount",
+      "fieldId": "allocationCurrencyAmount",
+      "type": "number",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_WRITE",
+        "BUSINESS_USER": "READ_WRITE",
+        "SUPERVISOR":    "READ_WRITE",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Responsible Team",
+      "fieldId": "responsibleTeam",
+      "type": "dropdown",
+      "description": "The Business team responsible for investigating this transaction. Set by Banking User at allocation time.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_WRITE",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Assigned to",
+      "fieldId": "assignedTo",
+      "type": "searchable_dropdown",
+      "description": "The Business User assigned to investigate this transaction. Updateable by Business Users and Supervisors during peer reassignment.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_WRITE",
+        "BUSINESS_USER": "READ_WRITE",
+        "SUPERVISOR":    "READ_WRITE",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "System Allocation Reference",
+      "fieldId": "systemAllocationReference",
+      "type": "string",
+      "description": "System reference number (e.g. Oracle Receipt Number) entered by Banking Users after allocation is processed.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_WRITE",
+        "BUSINESS_USER": "HIDDEN",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Transaction Status User Updated",
+      "fieldId": "transactionStatusUserUpdated",
+      "type": "enum",
+      "description": "A soft user-editable status label for preparer annotation. Does NOT drive workflow transitions. Allowed values are restricted to those valid for the current system workflow state as defined in statusSyncPolicy.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_WRITE",
+        "BUSINESS_USER": "READ_WRITE",
+        "SUPERVISOR":    "READ_WRITE",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Transaction Status from System",
+      "fieldId": "transactionStatusFromSystem",
+      "type": "string",
+      "description": "Authoritative status driven exclusively by the workflow engine. Updated automatically on each state transition. No user can edit this field.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Return to Source",
+      "fieldId": "returnToSource",
+      "type": "textarea",
+      "description": "Reason or reference for returning this transaction to its originating source. Required when executing the Return to Source workflow action. The field content is captured in the audit trail.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_WRITE",
+        "BUSINESS_USER": "READ_WRITE",
+        "SUPERVISOR":    "READ_WRITE",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    },
+    {
+      "label": "Document Number",
+      "fieldId": "documentNumber",
+      "type": "string",
+      "description": "Auto-populated by the system after a Journal Entry or Receipt is created for this line item. No user can edit.",
+      "manualUpdate": "N",
+      "compositeKey": "N",
+      "mandatoryToUpdate": "N",
+      "showHeader": "N",
+      "fieldPermissions": {
+        "BANKING_USER":  "READ_ONLY",
+        "BUSINESS_USER": "READ_ONLY",
+        "SUPERVISOR":    "READ_ONLY",
+        "ADMIN_USER":    "READ_ONLY"
+      }
+    }
+  ]
+}

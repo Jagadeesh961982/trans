@@ -1,0 +1,27 @@
+{
+    "identifier": "roleHierarchy",
+    "peerAllocationRule": "ALLOCATE_TO_PEER_ONLY_IF_COMMENT_PROVIDED",
+    "roles": {
+        "admin": {
+            "canAllocateTo": {
+                "subordinates": ["bankingUser", "businessUser"],
+                "peers": ["admin"]
+            },
+            "canReceiveFrom": ["admin"]
+        },
+        "bankingUser": {
+            "canAllocateTo": {
+                "subordinates": ["businessUser"],
+                "peers": ["bankingUser"]
+            },
+            "canReceiveFrom": ["admin"]
+        },
+        "businessUser": {
+            "canAllocateTo": {
+                "subordinates": [],
+                "peers": ["businessUser"]
+            },
+            "canReceiveFrom": ["admin", "bankingUser"]
+        }
+    }
+}

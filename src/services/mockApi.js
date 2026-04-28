@@ -3,6 +3,294 @@ import { TRANSACTIONS, USERS } from '../data/mockData';
 let store = TRANSACTIONS.map(t => ({ ...t, comments: [...t.comments], auditLog: [...t.auditLog], splitChildren: [...t.splitChildren] }));
 let usersStore = USERS.map(u => ({ ...u }));
 
+// ─── Role map: app role → DSL permission key ─────────────────────────────────
+const ROLE_MAP = {
+  banking:    'BANKING_USER',
+  business:   'BUSINESS_USER',
+  admin:      'ADMIN_USER',
+  supervisor: 'SUPERVISOR',
+};
+
+// ─── fieldId → mock data property (only entries where they differ) ────────────
+const FIELD_ID_TO_DATA_KEY = {
+  uniqueIdentifierErp:            'erpId',
+  entityAndNominal:               'entity',
+  totalTransactionAmount:         'totalAmount',
+  openUnallocatedValue:           'unallocatedValue',
+  bankReference:                  'bankRef',
+  customerReference:              'customerRef',
+  additionalInfoFromBank:         'additionalInfo',
+  transactionOriginationCurrency: 'originCurrency',
+  additionalInfoFromOtherSources: 'otherInfo',
+  allocationCurrencyAmount:       'allocationAmount',
+  systemAllocationReference:      'sysAllocRef',
+  transactionStatusUserUpdated:   'statusUserUpdated',
+  transactionStatusFromSystem:    'statusFromSystem',
+};
+
+// ─── fieldId → frontend renderer type ────────────────────────────────────────
+const FIELD_ID_TO_FIELD_TYPE = {
+  taskId:                         'task-id',
+  type:                           'badge-type',
+  workflowStatus:                 'badge-status',
+  transactionStatusFromSystem:    'badge-status',
+  drCr:                           'badge-drcr',
+  businessUnit:                   'text-sub',
+  date:                           'date',
+  valueDate:                      'date',
+  bankStatementDate:              'date',
+  totalTransactionAmount:         'amount',
+  amount:                         'amount',
+  openUnallocatedValue:           'unallocated',
+  varianceAmount:                 'variance',
+  accountAmount:                  'plain-amount',
+  allocationCurrencyAmount:       'alloc-amount',
+  accountCurrency:                'currency-badge',
+  allocationCurrency:             'currency-badge',
+  transactionOriginationCurrency: 'currency-badge',
+  currency:                       'currency-badge',
+  narrative:                      'narrative',
+  description:                    'narrative',
+  additionalInfoFromBank:         'truncated-text',
+  additionalInfoFromOtherSources: 'truncated-text',
+  allocationDetails:              'truncated-text',
+  returnToSource:                 'truncated-text',
+  assignedTo:                     'assignee',
+  matchIdRef:                     'match-id',
+  uniqueIdentifierErp:            'mono',
+  bankReference:                  'mono',
+  customerReference:              'mono',
+  bankCode:                       'mono',
+  bankAccount:                    'mono',
+  transactionRef:                 'mono',
+  ledgerRef:                      'mono',
+  bankStatementRef:               'mono',
+  systemAllocationReference:      'mono',
+  documentNumber:                 'mono',
+  entityAndNominal:               'mono',
+};
+
+// ─── Sub-key map for 'text-sub' renderer (secondary line content) ─────────────
+const FIELD_ID_SUB_KEY = { businessUnit: 'entity' };
+
+// ─── Default visible columns per type (showHeader:"N" in all DSL JSONs) ───────
+const DEFAULT_HEADER_FIELDS = {
+  Bank:     new Set(['taskId', 'workflowStatus', 'dataSource', 'businessUnit', 'bankAccount', 'date', 'totalTransactionAmount', 'drCr', 'narrative', 'assignedTo']),
+  Cashbook: new Set(['taskId', 'workflowStatus', 'dataSource', 'businessUnit', 'bankCode', 'date', 'amount', 'currency', 'assignedTo']),
+  Partial:  new Set(['taskId', 'workflowStatus', 'businessUnit', 'bankAccount', 'matchIdRef', 'varianceAmount', 'assignedTo']),
+  'CC/SUP': new Set(['taskId', 'workflowStatus', 'businessUnit', 'bankAccount', 'date', 'currency', 'amount', 'assignedTo']),
+};
+
+// ─── DSL configs per transaction type (mirrors bank_grid_view_flow.json) ──────
+const TRANSACTION_DSL = {
+  Bank: [
+    { label: 'Task Id',                            fieldId: 'taskId',                         type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Type',                               fieldId: 'type',                           type: 'enum',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Unique Identifier (ERP)',            fieldId: 'uniqueIdentifierErp',            type: 'string',   description: 'Mapped from ERP / LiveCube Explorer.',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Data Source',                        fieldId: 'dataSource',                     type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Business Unit',                      fieldId: 'businessUnit',                   type: 'string',   description: 'Auto-filled by the tagging engine.',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Entity and Nominal',                 fieldId: 'entityAndNominal',               type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Bank Account',                       fieldId: 'bankAccount',                    type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Account Currency',                   fieldId: 'accountCurrency',                type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Bank Code',                          fieldId: 'bankCode',                       type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Date',                               fieldId: 'date',                           type: 'date',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Total Transaction Amount',           fieldId: 'totalTransactionAmount',         type: 'number',   description: 'Full transaction amount as received from the bank.',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Open / Unallocated Value',           fieldId: 'openUnallocatedValue',           type: 'number',   description: 'Remaining unallocated portion.',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'DR / CR',                            fieldId: 'drCr',                           type: 'enum',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Bank Reference',                     fieldId: 'bankReference',                  type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Narrative',                          fieldId: 'narrative',                      type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Customer Reference',                 fieldId: 'customerReference',              type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'TRN Type',                           fieldId: 'trnType',                        type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Additional Info from Bank',          fieldId: 'additionalInfoFromBank',         type: 'textarea', description: 'Free-text for Banking Users to capture info from bank.',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Transaction Origination Currency',   fieldId: 'transactionOriginationCurrency', type: 'string',   description: 'Supervisors can enter manually.',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'HIDDEN', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Payer Name',                         fieldId: 'payerName',                      type: 'string',   description: 'Payer name. Manually entered or auto-populated.',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Additional Info from Other Sources', fieldId: 'additionalInfoFromOtherSources', type: 'textarea',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Allocation Details',                 fieldId: 'allocationDetails',              type: 'textarea', description: 'Core reconciliation details.',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Allocation Currency',                fieldId: 'allocationCurrency',             type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Allocation Currency Amount',         fieldId: 'allocationCurrencyAmount',       type: 'number',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Responsible Team',                   fieldId: 'responsibleTeam',                type: 'dropdown', description: 'Business team responsible for this transaction.',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Assigned To',                        fieldId: 'assignedTo',                     type: 'searchable_dropdown', description: 'Business User assigned to investigate.',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'System Allocation Reference',        fieldId: 'systemAllocationReference',      type: 'string',   description: 'Oracle Receipt Number entered by Banking Users.',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'HIDDEN', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Transaction Status (User)',           fieldId: 'transactionStatusUserUpdated',   type: 'enum',     description: 'User-editable status label. Does not drive workflow.',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Transaction Status (System)',         fieldId: 'transactionStatusFromSystem',    type: 'enum',     description: 'Authoritative status from workflow engine.',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Return to Source',                   fieldId: 'returnToSource',                 type: 'textarea', description: 'Reason for returning transaction to source.',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Document Number',                    fieldId: 'documentNumber',                 type: 'string',   description: 'Auto-populated after Journal/Receipt creation.',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+  ],
+
+  Cashbook: [
+    { label: 'Task Id',                     fieldId: 'taskId',                       type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Type',                        fieldId: 'type',                         type: 'enum',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Status',                      fieldId: 'workflowStatus',               type: 'enum',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Transaction ID',              fieldId: 'transactionId',                type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Data Source',                 fieldId: 'dataSource',                   type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Business Unit',               fieldId: 'businessUnit',                 type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Bank Account',                fieldId: 'bankAccount',                  type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Bank Code',                   fieldId: 'bankCode',                     type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Transaction Date',            fieldId: 'date',                         type: 'date',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Transaction Ref',             fieldId: 'transactionRef',               type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Description',                fieldId: 'description',                  type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Currency',                    fieldId: 'currency',                     type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Amount',                      fieldId: 'amount',                       type: 'number',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Account Amount',              fieldId: 'accountAmount',                type: 'number',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'DR / CR',                    fieldId: 'drCr',                         type: 'enum',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Value Date',                  fieldId: 'valueDate',                    type: 'date',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Transaction Method',          fieldId: 'transactionMethod',            type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Transaction Type',            fieldId: 'transactionType',              type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Source',                      fieldId: 'source',                       type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Policy/Claim/Invoice No.',    fieldId: 'ledgerRef',                    type: 'string',  description: 'Policy/Claim/Invoice Number or Ledger Allocation Reference.',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Bank Statement Date',         fieldId: 'bankStatementDate',            type: 'date',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Bank Statement Ref',          fieldId: 'bankStatementRef',             type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Void / Cancel / Reverse',     fieldId: 'voidCancelReverse',            type: 'enum',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Assigned To',                fieldId: 'assignedTo',                   type: 'searchable_dropdown', mandatoryToUpdate: 'Y',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Transaction Status (User)',    fieldId: 'transactionStatusUserUpdated', type: 'enum',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Transaction Status (System)',  fieldId: 'transactionStatusFromSystem',  type: 'enum',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+  ],
+
+  Partial: [
+    { label: 'Task Id',                    fieldId: 'taskId',                       type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Type',                       fieldId: 'type',                         type: 'enum',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Status',                     fieldId: 'workflowStatus',               type: 'enum',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Business Unit',              fieldId: 'businessUnit',                 type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Bank Account',               fieldId: 'bankAccount',                  type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Match ID / Ref',             fieldId: 'matchIdRef',                   type: 'string',   description: 'Match ID linking bank and cashbook entries.',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Variance Amount',            fieldId: 'varianceAmount',               type: 'number',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Date',                       fieldId: 'date',                         type: 'date',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Total Transaction Amount',   fieldId: 'totalTransactionAmount',       type: 'number',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Bank Reference',             fieldId: 'bankReference',                type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Narrative',                  fieldId: 'narrative',                    type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Allocation Details',         fieldId: 'allocationDetails',            type: 'textarea', description: 'Core reconciliation details.', mandatoryToUpdate: 'Y',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Allocation Currency',        fieldId: 'allocationCurrency',           type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Allocation Amount',          fieldId: 'allocationCurrencyAmount',     type: 'number',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Assigned To',               fieldId: 'assignedTo',                   type: 'searchable_dropdown', mandatoryToUpdate: 'Y',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Return to Source',           fieldId: 'returnToSource',               type: 'textarea',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Transaction Status (System)', fieldId: 'transactionStatusFromSystem',  type: 'enum',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+  ],
+
+  'CC/SUP': [
+    { label: 'Task Id',                     fieldId: 'taskId',                       type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Type',                        fieldId: 'type',                         type: 'enum',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Status',                      fieldId: 'workflowStatus',               type: 'enum',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Transaction ID',              fieldId: 'transactionId',                type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Data Source',                 fieldId: 'dataSource',                   type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Business Unit',               fieldId: 'businessUnit',                 type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Bank Account',                fieldId: 'bankAccount',                  type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Transaction Date',            fieldId: 'date',                         type: 'date',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Currency',                    fieldId: 'currency',                     type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Amount',                      fieldId: 'amount',                       type: 'number',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Transaction Type',            fieldId: 'transactionType',              type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Transaction Method',          fieldId: 'transactionMethod',            type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Policy/Claim/Invoice No.',    fieldId: 'ledgerRef',                    type: 'string',  description: 'Policy/Claim/Invoice Number or Ledger Reference.',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Bank Statement Date',         fieldId: 'bankStatementDate',            type: 'date',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Bank Statement Ref',          fieldId: 'bankStatementRef',             type: 'string',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Assigned To',                fieldId: 'assignedTo',                   type: 'searchable_dropdown', mandatoryToUpdate: 'Y',
+      fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
+    { label: 'Transaction Status (System)',  fieldId: 'transactionStatusFromSystem',  type: 'enum',
+      fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+  ],
+};
+
+// Fields always returned regardless of the `fields` param — needed for RBAC,
+// detail view seeding, rendering helpers, and normalization shims.
+// All values here are dataKey names (mock data properties after normalize()).
+const ALWAYS_INCLUDE = new Set([
+  'id', 'type', 'workflowStatus', 'taskId', 'isSplitParent',
+  'currency', 'drCr', 'entity', 'accountCurrency',
+  'assignedToUserId', 'assignedToName', 'assignedToBU',
+  'narrative', 'description',
+  'totalAmount', 'amount',
+  'statusFromSystem', 'assignedTo', 'responsibleTeam', 'statusUserUpdated',
+  'transactionId', 'matchIdRef', 'varianceAmount',
+]);
+
 const delay = (ms = 300) => new Promise(r => setTimeout(r, ms));
 
 const paginate = (arr, page, limit) => {
@@ -33,6 +321,7 @@ const normalize = t => {
     source: t.source ?? t.dataSource,
     additionalInfo: t.additionalInfo ?? null,
     otherInfo: t.otherInfo ?? null,
+    originCurrency: t.originCurrency ?? t.transactionOriginationCurrency ?? null,
     sysAllocRef: t.sysAllocRef ?? t.allocationReference ?? null,
     returnToSource: t.returnToSource ?? null,
     documentNumber: t.documentNumber ?? null,
@@ -64,9 +353,69 @@ const newAudit = (action, userId, userName, details) => ({
   action, userId, userName, details, timestamp: new Date().toISOString(),
 });
 
+// ─── DSL API ──────────────────────────────────────────────────────────────────
+
+function deriveSource(f) {
+  const { BANKING_USER: b, BUSINESS_USER: bu, SUPERVISOR: s } = f.fieldPermissions;
+  if (f.type === 'searchable_dropdown' || f.type === 'dropdown') return 'dropdown';
+  if (b === 'READ_WRITE' && bu !== 'READ_WRITE' && s !== 'READ_WRITE') return 'manual-banking';
+  if (s === 'READ_WRITE' && b !== 'READ_WRITE') return 'manual-supervisor';
+  if (b === 'READ_WRITE' || bu === 'READ_WRITE' || s === 'READ_WRITE') return 'manual';
+  return 'system';
+}
+
+export async function getColumnConfig(transactionType, appRole) {
+  await delay(80);
+  const dslKey     = ROLE_MAP[appRole] ?? 'ADMIN_USER';
+  const fields     = TRANSACTION_DSL[transactionType];
+  if (!fields) return [];
+  const headerSet  = DEFAULT_HEADER_FIELDS[transactionType] ?? new Set();
+  const rightAlign = new Set(['amount', 'unallocated', 'variance', 'plain-amount', 'alloc-amount']);
+
+  return fields
+    .filter(f => (f.fieldPermissions[dslKey] ?? 'READ_ONLY') !== 'HIDDEN')
+    .map(f => {
+      const permission = f.fieldPermissions[dslKey] ?? 'READ_ONLY';
+      const dataKey    = FIELD_ID_TO_DATA_KEY[f.fieldId] ?? f.fieldId;
+      const fieldType  = FIELD_ID_TO_FIELD_TYPE[f.fieldId] ?? (f.type === 'number' ? 'plain-amount' : 'text');
+      const subKey     = FIELD_ID_SUB_KEY[f.fieldId];
+      return {
+        fieldId:     f.fieldId,
+        key:         f.fieldId,   // UiTable uses col.key for React identity & visibility set
+        dataKey,
+        label:       f.label,
+        fieldType,
+        sortable:    ['string', 'number', 'date', 'enum'].includes(f.type),
+        isHeader:    headerSet.has(f.fieldId),
+        permission,
+        writable:    permission === 'READ_WRITE',
+        mandatory:   f.mandatoryToUpdate === 'Y',
+        description: f.description ?? '',
+        source:      deriveSource(f),
+        ...(subKey            ? { subKey }          : {}),
+        ...(rightAlign.has(fieldType) ? { align: 'right' } : {}),
+      };
+    });
+}
+
+const ROLE_HIERARCHY_DSL = {
+  identifier: 'roleHierarchy',
+  peerAllocationRule: 'ALLOCATE_TO_PEER_ONLY_IF_COMMENT_PROVIDED',
+  roles: {
+    admin:        { canAllocateTo: { subordinates: ['bankingUser', 'businessUser'], peers: ['admin'] },       canReceiveFrom: ['admin'] },
+    bankingUser:  { canAllocateTo: { subordinates: ['businessUser'],                peers: ['bankingUser'] }, canReceiveFrom: ['admin'] },
+    businessUser: { canAllocateTo: { subordinates: [],                              peers: ['businessUser'] },canReceiveFrom: ['admin', 'bankingUser'] },
+  },
+};
+
+export async function getRoleHierarchy() {
+  await delay(50);
+  return ROLE_HIERARCHY_DSL;
+}
+
 // ─── Transactions ─────────────────────────────────────────────────────────────
 
-export async function getTransactions({ page = 1, limit = 10, search = '', workflowStatus = '', type = '', assignedToUserId = '', dateFrom = '', dateTo = '' } = {}) {
+export async function getTransactions({ page = 1, limit = 10, search = '', workflowStatus = '', type = '', assignedToUserId = '', dateFrom = '', dateTo = '', fields } = {}) {
   await delay();
   let filtered = store.filter(t => {
     if (workflowStatus && t.workflowStatus !== workflowStatus) return false;
@@ -78,7 +427,18 @@ export async function getTransactions({ page = 1, limit = 10, search = '', workf
   });
   filtered.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
   const result = paginate(filtered, page, limit);
-  return { ...result, data: result.data.map(normalize) };
+  // fields param carries fieldIds; map them to dataKeys for projection against normalized data
+  const fieldDataKeys = fields?.length
+    ? new Set([...ALWAYS_INCLUDE, ...fields.map(fid => FIELD_ID_TO_DATA_KEY[fid] ?? fid)])
+    : null;
+  return {
+    ...result,
+    data: result.data.map(t => {
+      const n = normalize(t);
+      if (!fieldDataKeys) return n;
+      return Object.fromEntries(Object.entries(n).filter(([k]) => fieldDataKeys.has(k)));
+    }),
+  };
 }
 
 export async function getTransactionById(id) {
@@ -136,15 +496,25 @@ export async function startInvestigation(id, currentUser) {
   return normalize(store[idx]);
 }
 
-export async function submitInvestigation(id, { allocationDetails, allocationCurrency, allocationAmount, allocationReference, notes }, currentUser) {
+export async function submitInvestigation(id, fields, currentUser) {
   await delay(400);
   const idx = store.findIndex(t => t.id === id);
   if (idx === -1) throw new Error('Transaction not found');
+  const { notes, allocationAmount, ...rest } = fields;
   const comment = notes ? [{ id: `cmt-${Date.now()}`, userId: currentUser.id, userName: currentUser.name, text: notes, mentions: [], timestamp: new Date().toISOString() }] : [];
+  const txType = store[idx].type;
+  const auditDetail = (txType === 'Bank' || txType === 'Partial')
+    ? `Resolved. Amount: ${allocationAmount} ${rest.allocationCurrency || store[idx].currency}`
+    : `Resolved. Ref: ${rest.ledgerRef || '—'}`;
   store[idx] = {
-    ...store[idx], workflowStatus: 'RESOLVED', allocationDetails, allocationCurrency, allocationAmount: parseFloat(allocationAmount), allocationReference, unallocatedValue: 0, updatedAt: new Date().toISOString(),
+    ...store[idx],
+    workflowStatus: 'RESOLVED',
+    ...rest,
+    ...(allocationAmount !== undefined ? { allocationAmount: parseFloat(allocationAmount) } : {}),
+    unallocatedValue: 0,
+    updatedAt: new Date().toISOString(),
     comments: [...store[idx].comments, ...comment],
-    auditLog: [...store[idx].auditLog, newAudit('RESOLVED', currentUser.id, currentUser.name, `Resolved. Ref: ${allocationReference}. Amount: ${allocationAmount} ${allocationCurrency}`)],
+    auditLog: [...store[idx].auditLog, newAudit('RESOLVED', currentUser.id, currentUser.name, auditDetail)],
   };
   return normalize(store[idx]);
 }
