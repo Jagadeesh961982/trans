@@ -7,6 +7,7 @@ import {
   Database01, CpuChip01, Edit01, Sliders01, Columns01,
 } from '@untitledui/icons';
 import { UiButton, UiCheckbox } from './ui/controls';
+import CriteriaSearch from './CriteriaSearch';
 
 const PAGE_SIZE = 8;
 
@@ -250,6 +251,9 @@ export default function UiTable({
   totalPages: controlledTotalPages,
   totalResults,
   onPageChange,
+  loading,
+  filters = [],
+  onFiltersChange,
 }) {
   const [selected, setSelected]     = useState(new Set());
   const [localPage, setLocalPage]   = useState(1);
@@ -321,9 +325,11 @@ export default function UiTable({
           <UiButton className="flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-gray-600 bg-white shadow-xs">
             <Download01 className="w-4 h-4" /> Export
           </UiButton>
-          <UiButton className="flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-gray-600 bg-white shadow-xs">
-            <FilterLines className="w-4 h-4" /> Filters
-          </UiButton>
+          <CriteriaSearch
+            columns={columns}
+            filters={filters}
+            onFiltersChange={onFiltersChange ?? (() => {})}
+          />
           <ColumnsToggle
             columns={columns}
             visibleKeys={visibleKeys}

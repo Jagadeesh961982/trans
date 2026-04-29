@@ -132,12 +132,14 @@ function transformRows(rawRows, requestedFieldIds) {
 export async function getTransactions({
   page = 1, limit = 10, search = '', type = '',
   workflowStatus = '', assignedToUserId = '',
-  fields = [], appRole,
+  fields = [], appRole, filters = [],
 } = {}) {
   const dslRole = ROLE_MAP[appRole] ?? 'BANKING_USER';
+  const apiFilters = filters.map(f => ({ fieldId: f.fieldId, operator: f.operator, value: f.value }));
   const body = {
     role: dslRole,
     fieldIds: fields,
+    ...(apiFilters.length ? { filters: apiFilters } : {}),
     page,
     size: limit,
     ...(search           ? { search }           : {}),

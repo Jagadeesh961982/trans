@@ -28,6 +28,7 @@ export default function TransactionsPage() {
 
   const [activeTab, setActiveTab]     = useState('bank');
   const [search, setSearch]           = useState('');
+  const [filters, setFilters]         = useState([]);
   const [selectedTx, setSelectedTx]   = useState(null);
   const [sortKey, setSortKey]         = useState('date');
   const [sortDir, setSortDir]         = useState('desc');
@@ -77,9 +78,15 @@ export default function TransactionsPage() {
       .finally(() => setConfigLoading(false));
   }, [activeTab, currentUser?.role]);
 
-  useEffect(() => { setPage(1); }, [activeTab, search, location.pathname]);
+  useEffect(() => { setPage(1); setFilters([]); }, [activeTab, location.pathname]);
+  useEffect(() => { setPage(1); }, [search]);
 
   // ── Step 2: Fetch data using the field list from the DSL config ────────────
+  function handleFiltersChange(newFilters) {
+    setFilters(newFilters);
+    setPage(1);
+  }
+
   const loadData = useCallback(async () => {
     if (!currentUser || !requestedFields.length) return;
     setLoading(true); setError('');
@@ -87,7 +94,7 @@ export default function TransactionsPage() {
       const tabType = ALL_TABS.find(t => t.id === activeTab)?.type || '';
       const [paged, allStats, ...counts] = await Promise.all([
         // Real API: sends fieldIds so the backend projects only the requested columns
-        getTransactions({ page, limit: 10, search, type: tabType, ...scopeFilter, fields: requestedFields, appRole: currentUser.role }),
+        getTransactions({ page, limit: 10, search, type: tabType, ...scopeFilter, fields: requestedFields, appRole: currentUser.role, filters }),
         // Mock: StatsCards needs the full denormalized object; switch when backend supports it
         getMockTransactions({ page: 1, limit: 500, ...scopeFilter }),
         // Mock: just need totals per tab
@@ -100,7 +107,7 @@ export default function TransactionsPage() {
       setTabCounts(ALL_TABS.reduce((acc, t, i) => { acc[t.id] = counts[i]?.total || 0; return acc; }, {}));
     } catch (e) { setError(e.message || 'Failed to load transactions'); }
     finally { setLoading(false); }
-  }, [activeTab, currentUser, page, search, scopeFilter, refreshKey, requestedFields]);
+  }, [activeTab, currentUser, page, search, scopeFilter, refreshKey, requestedFields, filters]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
@@ -167,6 +174,8 @@ export default function TransactionsPage() {
             totalResults={totalRows}
             onPageChange={setPage}
             loading={loading || configLoading}
+            filters={filters}
+            onFiltersChange={handleFiltersChange}
           />
         </div>
       </div>

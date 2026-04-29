@@ -156,12 +156,12 @@ export default function TransactionTable({ transactions, onSelect, sortKey, sort
 
       {/* Pagination */}
       <div className="px-5 py-3.5 border-t border-gray-200 flex items-center justify-between">
-        <p className="text-sm text-gray-500">
+        {/* <p className="text-sm text-gray-500">
           Showing{' '}
           <span className="font-medium text-gray-900">1–{transactions.length}</span>
           {' '}of{' '}
           <span className="font-medium text-gray-900">{transactions.length}</span>
-        </p>
+        </p> */}
         <div className="flex items-center gap-1">
           <button className="px-3 py-1.5 text-sm text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-40 cursor-pointer" disabled>
             Previous
