@@ -5,6 +5,7 @@ import {
   MessageTextCircle01, FilterLines,
   UserPlus01, Download01,
   Database01, CpuChip01, Edit01, Sliders01, Columns01,
+  ChevronLeft, ChevronRight,
 } from '@untitledui/icons';
 import { UiButton, UiCheckbox } from './ui/controls';
 import CriteriaSearch from './CriteriaSearch';
@@ -311,12 +312,7 @@ export default function UiTable({
       {/* Toolbar */}
       <div className="px-6 py-4 flex items-center justify-between border-b border-gray-200">
         <div>
-          <p className="text-base font-semibold text-gray-900">
-            {title}
-            <span className="ml-2 text-sm font-medium text-brand-700 bg-brand-50 px-2 py-0.5 rounded-full">
-              {transactions.length}
-            </span>
-          </p>
+          <p className="text-base font-semibold text-gray-900">{title}</p>
           {selected.size > 0 && (
             <p className="text-xs text-gray-500 mt-0.5">{selected.size} row{selected.size > 1 ? 's' : ''} selected</p>
           )}
@@ -441,36 +437,27 @@ export default function UiTable({
         <p className="text-sm text-gray-600">
           Page <span className="font-medium text-gray-900">{page}</span> of{' '}
           <span className="font-medium text-gray-900">{totalPages}</span>
-          <span className="mx-2 text-gray-300">·</span>
-          <span className="font-medium text-gray-900">{totalResults ?? transactions.length}</span> results
+          {totalResults != null && (
+            <>
+              <span className="mx-2 text-gray-300">·</span>
+              <span className="font-medium text-gray-900">{totalResults}</span> results
+            </>
+          )}
         </p>
         <div className="flex items-center gap-2">
           <UiButton
             isDisabled={page <= 1}
             onPress={() => (isControlledPaging ? onPageChange(Math.max(1, page - 1)) : setLocalPage(p => Math.max(1, p - 1)))}
-            className="px-3.5 py-2 text-sm font-medium text-gray-600 bg-white disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
+            className="flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-gray-600 bg-white disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
           >
-            Previous
+            <ChevronLeft className="w-4 h-4" /> Previous
           </UiButton>
-          <div className="flex items-center gap-1">
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-              <UiButton
-                key={p}
-                onPress={() => (isControlledPaging ? onPageChange(p) : setLocalPage(p))}
-                className={`w-9 h-9 text-sm font-medium rounded-lg cursor-pointer transition-colors ${
-                  p === page ? 'bg-brand-50 text-brand-600 border border-brand-200' : 'text-gray-600 hover:bg-gray-100'
-                }`}
-              >
-                {p}
-              </UiButton>
-            ))}
-          </div>
           <UiButton
             isDisabled={page >= totalPages}
             onPress={() => (isControlledPaging ? onPageChange(Math.min(totalPages, page + 1)) : setLocalPage(p => Math.min(totalPages, p + 1)))}
-            className="px-3.5 py-2 text-sm font-medium text-gray-600 bg-white disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
+            className="flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-gray-600 bg-white disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
           >
-            Next
+            Next <ChevronRight className="w-4 h-4" />
           </UiButton>
         </div>
       </div>

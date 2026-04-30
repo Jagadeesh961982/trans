@@ -69,10 +69,10 @@ const FIELD_ID_SUB_KEY = { businessUnit: 'entity' };
 
 // Which fieldIds show as visible header columns by default
 const DEFAULT_HEADER_FIELDS = {
-  Bank:     new Set(['taskId', 'workflowStatus', 'dataSource', 'businessUnit', 'bankAccount', 'date', 'totalTransactionAmount', 'drCr', 'narrative', 'assignedTo']),
-  Cashbook: new Set(['taskId', 'workflowStatus', 'dataSource', 'businessUnit', 'bankCode', 'date', 'amount', 'currency', 'assignedTo']),
-  Partial:  new Set(['taskId', 'workflowStatus', 'businessUnit', 'bankAccount', 'matchIdRef', 'varianceAmount', 'assignedTo']),
-  'CC/SUP': new Set(['taskId', 'workflowStatus', 'businessUnit', 'bankAccount', 'date', 'currency', 'amount', 'assignedTo']),
+  Bank:           new Set(['taskId', 'workflowStatus', 'dataSource', 'businessUnit', 'bankAccount', 'date', 'totalTransactionAmount', 'drCr', 'narrative', 'assignedTo']),
+  Cashbook:       new Set(['taskId', 'workflowStatus', 'dataSource', 'businessUnit', 'bankCode', 'date', 'amount', 'currency', 'assignedTo']),
+  Partial:        new Set(['taskId', 'workflowStatus', 'businessUnit', 'bankAccount', 'matchIdRef', 'varianceAmount', 'assignedTo']),
+  CC_SUP_OTHERS:  new Set(['taskId', 'workflowStatus', 'businessUnit', 'bankAccount', 'date', 'currency', 'amount', 'assignedTo']),
 };
 
 function deriveSource(col) {
@@ -130,7 +130,7 @@ function transformRows(rawRows, requestedFieldIds) {
 // Optional filters (search, type, workflowStatus, assignedToUserId) are forwarded to
 // the backend; the backend silently ignores any it does not yet support.
 export async function getTransactions({
-  page = 1, limit = 10, search = '', type = '',
+  page = 1, limit = 10, search = '', identifier = '',
   workflowStatus = '', assignedToUserId = '',
   fields = [], appRole, filters = [],
 } = {}) {
@@ -140,10 +140,11 @@ export async function getTransactions({
     role: dslRole,
     fieldIds: fields,
     ...(apiFilters.length ? { filters: apiFilters } : {}),
+    identifier,
     page,
     size: limit,
     ...(search           ? { search }           : {}),
-    ...(type             ? { type }             : {}),
+    ...(identifier             ? { identifier }             : {}),
     ...(workflowStatus   ? { workflowStatus }   : {}),
     ...(assignedToUserId ? { assignedToUserId } : {}),
   };
@@ -165,9 +166,15 @@ export async function getTransactions({
   };
 }
 
+export async function getTransactionTypes() {
+  const res = await fetch(`${API_BASE}/api/transactions`);
+  if (!res.ok) throw new Error(`Transaction types fetch failed: ${res.status}`);
+  return res.json(); // [{label, identifier}, ...]
+}
+
 export async function getColumnConfig(transactionType, appRole) {
   const dslRole = ROLE_MAP[appRole] ?? 'ADMIN_USER';
-  const url = `${API_BASE}/api/grid/columns?role=${dslRole}&type=${encodeURIComponent(transactionType)}`;
+  const url = `${API_BASE}/api/grid/columns?role=${dslRole}&identifier=${encodeURIComponent(transactionType)}`;
   const res = await fetch(url, { credentials: 'include' });
   if (!res.ok) throw new Error(`Column config fetch failed: ${res.status}`);
   const data = await res.json();

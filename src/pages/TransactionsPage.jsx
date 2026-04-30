@@ -1,20 +1,12 @@
-import { useEffect, useMemo, useState, useCallback } from 'react';
+import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import Header from '../components/Header';
 import StatsCards from '../components/StatsCards';
 import UiTable from '../components/UiTable';
 import TransactionDetail from '../components/TransactionDetail';
-import { getTransactions as getMockTransactions } from '../services/mockApi';
-import { getColumnConfig, getTransactions } from '../services/api';
-import { enrichColumns } from '../config/columnRenderers';
+import { getTransactions } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-
-const ALL_TABS = [
-  { id: 'bank',     label: 'Bank',            type: 'Bank',    title: 'Bank Transactions' },
-  { id: 'cashbook', label: 'Cashbook',        type: 'Cashbook',title: 'Cashbook Transactions' },
-  { id: 'partial',  label: 'Partial',         type: 'Partial', title: 'Partial Transactions' },
-  { id: 'ccSup',    label: 'CC, SUP & Others',type: 'CC/SUP',  title: 'CC, SUP & Others' },
-];
+import { useDslConfig } from '../context/DslConfigContext';
 
 const ROLE_TITLE = {
   admin:    { title: 'All Transactions',  subtitle: 'Full view of all transactions across all business units' },
@@ -23,31 +15,46 @@ const ROLE_TITLE = {
 };
 
 export default function TransactionsPage() {
-  const { currentUser }   = useAuth();
-  const location          = useLocation();
+  const { currentUser } = useAuth();
+  const location        = useLocation();
 
-  const [activeTab, setActiveTab]     = useState('bank');
-  const [search, setSearch]           = useState('');
-  const [filters, setFilters]         = useState([]);
-  const [selectedTx, setSelectedTx]   = useState(null);
-  const [sortKey, setSortKey]         = useState('date');
-  const [sortDir, setSortDir]         = useState('desc');
-  const [page, setPage]               = useState(1);
-  const [rows, setRows]               = useState([]);
-  const [totalPages, setTotalPages]   = useState(1);
-  const [totalRows, setTotalRows]     = useState(0);
-  const [tabCounts, setTabCounts]     = useState({});
-  const [statsData, setStatsData]     = useState([]);
-  const [loading, setLoading]         = useState(false);
-  const [error, setError]             = useState('');
-  const [refreshKey, setRefreshKey]   = useState(0);
+  // All tab + column config data comes from the context — fetched once on login
+  const { tabs, columnConfigs, loading: configLoading } = useDslConfig();
 
-  // DSL-driven column config state
-  const [columnConfig, setColumnConfig] = useState([]);
-  const [configLoading, setConfigLoading] = useState(false);
+  const [activeTab, setActiveTab]   = useState('');
+  const [search, setSearch]         = useState('');
+  const [filters, setFilters]       = useState([]);
+  const [selectedTx, setSelectedTx] = useState(null);
+  const [sortKey, setSortKey]       = useState('date');
+  const [sortDir, setSortDir]       = useState('desc');
+  const [page, setPage]             = useState(1);
+  const [rows, setRows]             = useState([]);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalRows, setTotalRows]   = useState(0);
+  const [loading, setLoading]       = useState(false);
+  const [error, setError]           = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const role = currentUser?.role;
   const { title, subtitle } = ROLE_TITLE[role] || ROLE_TITLE.admin;
+
+  // Set the first tab as active once the context has loaded the tab list
+  useEffect(() => {
+    if (tabs.length && !activeTab) setActiveTab(tabs[0].id);
+  }, [tabs]);
+
+  // Columns for the active tab, already enriched by the context
+  const enrichedColumns = columnConfigs[activeTab] ?? [];
+
+  // fieldIds to pass to the data API
+  const requestedFields = useMemo(
+    () => enrichedColumns.map(c => c.fieldId),
+    [enrichedColumns]
+  );
+
+  // Ref keeps the current tab type accessible inside loadData without being a dep
+  const activeTabTypeRef = useRef('');
+  activeTabTypeRef.current = tabs.find(t => t.id === activeTab)?.type || '';
 
   // Business users see only their transactions; banking users see unmatched
   const scopeFilter = useMemo(() => {
@@ -56,58 +63,27 @@ export default function TransactionsPage() {
     return {};
   }, [role, currentUser?.id]);
 
-  // Enrich DSL columns with render functions from the registry
-  const enrichedColumns = useMemo(() => enrichColumns(columnConfig), [columnConfig]);
-
-  // fieldIds to pass to the data API — backend maps these to dataKeys for projection
-  const requestedFields = useMemo(
-    () => columnConfig.map(c => c.fieldId),
-    [columnConfig]
-  );
-
-  // ── Step 1: Fetch column config from backend whenever tab or role changes ──
-  useEffect(() => {
-    if (!currentUser) return;
-    const tabType = ALL_TABS.find(t => t.id === activeTab)?.type || '';
-    if (!tabType) return;
-    setConfigLoading(true);
-    setColumnConfig([]); // clear stale columns while loading
-    getColumnConfig(tabType, currentUser.role)
-      .then(setColumnConfig)
-      .catch(() => setColumnConfig([]))
-      .finally(() => setConfigLoading(false));
-  }, [activeTab, currentUser?.role]);
-
   useEffect(() => { setPage(1); setFilters([]); }, [activeTab, location.pathname]);
   useEffect(() => { setPage(1); }, [search]);
 
-  // ── Step 2: Fetch data using the field list from the DSL config ────────────
   function handleFiltersChange(newFilters) {
     setFilters(newFilters);
     setPage(1);
   }
 
+  // Fetch transaction data — fires only when requestedFields, page, search, etc. change
   const loadData = useCallback(async () => {
-    if (!currentUser || !requestedFields.length) return;
+    const tabType = activeTabTypeRef.current;
+    if (!currentUser || !requestedFields.length || !tabType) return;
     setLoading(true); setError('');
     try {
-      const tabType = ALL_TABS.find(t => t.id === activeTab)?.type || '';
-      const [paged, allStats, ...counts] = await Promise.all([
-        // Real API: sends fieldIds so the backend projects only the requested columns
-        getTransactions({ page, limit: 10, search, type: tabType, ...scopeFilter, fields: requestedFields, appRole: currentUser.role, filters }),
-        // Mock: StatsCards needs the full denormalized object; switch when backend supports it
-        getMockTransactions({ page: 1, limit: 500, ...scopeFilter }),
-        // Mock: just need totals per tab
-        ...ALL_TABS.map(t => getMockTransactions({ page: 1, limit: 1, type: t.type, ...scopeFilter })),
-      ]);
+      const paged = await getTransactions({ page, limit: 10, search, identifier: tabType, ...scopeFilter, fields: requestedFields, appRole: currentUser.role, filters });
       setRows(paged.data || []);
       setTotalPages(paged.totalPages || 1);
       setTotalRows(paged.total || 0);
-      setStatsData(allStats.data || []);
-      setTabCounts(ALL_TABS.reduce((acc, t, i) => { acc[t.id] = counts[i]?.total || 0; return acc; }, {}));
     } catch (e) { setError(e.message || 'Failed to load transactions'); }
     finally { setLoading(false); }
-  }, [activeTab, currentUser, page, search, scopeFilter, refreshKey, requestedFields, filters]);
+  }, [currentUser, page, search, scopeFilter, refreshKey, requestedFields, filters]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
@@ -121,37 +97,35 @@ export default function TransactionsPage() {
     else { setSortKey(k); setSortDir('desc'); }
   };
 
-  const tab = ALL_TABS.find(t => t.id === activeTab);
-  const isColumnsReady = !configLoading && enrichedColumns.length > 0;
+  const tab = tabs.find(t => t.id === activeTab);
 
   return (
     <div className="flex flex-col h-full">
       <Header title={title} subtitle={subtitle} searchValue={search} onSearchChange={v => setSearch(v)} />
 
       <div className="flex-1 overflow-y-auto px-8 py-6 space-y-6">
-        <StatsCards transactions={statsData} />
+        {/* Stats show 0 until a backend stats endpoint is available */}
+        <StatsCards transactions={[]} />
 
         <div className="space-y-4">
           {/* Tab bar */}
           <div className="flex items-center gap-1 border-b border-gray-200">
-            {ALL_TABS.map(t => (
-              <button
-                key={t.id}
-                onClick={() => { setActiveTab(t.id); setSortKey('date'); setSortDir('desc'); }}
-                className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors cursor-pointer -mb-px ${
-                  activeTab === t.id
-                    ? 'border-brand-600 text-brand-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                {t.label}
-                <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${
-                  activeTab === t.id ? 'bg-brand-50 text-brand-600' : 'bg-gray-100 text-gray-500'
-                }`}>
-                  {tabCounts[t.id] ?? 0}
-                </span>
-              </button>
-            ))}
+            {configLoading
+              ? <div className="px-4 py-2.5 text-sm text-gray-400">Loading...</div>
+              : tabs.map(t => (
+                <button
+                  key={t.id}
+                  onClick={() => { setActiveTab(t.id); setSortKey('date'); setSortDir('desc'); }}
+                  className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors cursor-pointer -mb-px ${
+                    activeTab === t.id
+                      ? 'border-brand-600 text-brand-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))
+            }
           </div>
 
           {error && (
