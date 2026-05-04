@@ -3,7 +3,7 @@ import {
   XClose, UserPlus01, MessageTextCircle01, ArrowRight,
   CheckCircle, Clock, GitBranch01, Send01, User01,
 } from '@untitledui/icons';
-import Badge from './Badge';
+import { HighradiusBadge as Badge } from './ui/HighradiusBadge';
 import { UiButton, UiModal } from './ui/controls';
 import { useAuth } from '../context/AuthContext';
 import { getTransactionById, addComment } from '../services/mockApi';

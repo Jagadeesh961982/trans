@@ -4,7 +4,6 @@ import Header from '../Header';
 import { UiButton, UiDialog, UiTextField } from '../ui/controls';
 import { getAllUsers, createUser, updateUser, deleteUser } from '../../services/mockApi';
 import { Avatar } from '../UiTable';
-import Badge from '../Badge';
 
 const ROLES    = ['admin', 'banking', 'business'];
 const BUS     = ['BU-1','BU-2','BU-3','BU-4','BU-5','BU-6','BU-7','BU-8','BU-9','BU-10'];

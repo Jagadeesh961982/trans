@@ -1,4 +1,4 @@
-import Badge from '../components/Badge';
+import { HighradiusBadge as Badge } from '../components/ui/HighradiusBadge';
 import { Avatar } from '../components/UiTable';
 
 const fmt = n =>

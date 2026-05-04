@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import Header from '../components/Header';
 import StatsCards from '../components/StatsCards';
-import UiTable from '../components/UiTable';
+import TransactionTable from '../components/TransactionTable';
 import TransactionDetail from '../components/TransactionDetail';
 import { getTransactions } from '../services/api';
 import { useAuth } from '../context/AuthContext';
