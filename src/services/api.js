@@ -26,6 +26,7 @@ const FIELD_ID_TO_DATA_KEY = {
 
 const FIELD_ID_TO_FIELD_TYPE = {
   taskId:                         'task-id',
+  ageingDays:                     'ageing',
   type:                           'badge-type',
   workflowStatus:                 'badge-status',
   transactionStatusFromSystem:    'badge-status',
@@ -69,10 +70,10 @@ const FIELD_ID_SUB_KEY = { businessUnit: 'entity' };
 
 // Which fieldIds show as visible header columns by default
 const DEFAULT_HEADER_FIELDS = {
-  Bank:           new Set(['taskId', 'workflowStatus', 'dataSource', 'businessUnit', 'bankAccount', 'date', 'totalTransactionAmount', 'drCr', 'narrative', 'assignedTo']),
-  Cashbook:       new Set(['taskId', 'workflowStatus', 'dataSource', 'businessUnit', 'bankCode', 'date', 'amount', 'currency', 'assignedTo']),
-  Partial:        new Set(['taskId', 'workflowStatus', 'businessUnit', 'bankAccount', 'matchIdRef', 'varianceAmount', 'assignedTo']),
-  CC_SUP_OTHERS:  new Set(['taskId', 'workflowStatus', 'businessUnit', 'bankAccount', 'date', 'currency', 'amount', 'assignedTo']),
+  Bank:          new Set(['taskId', 'ageingDays', 'transactionStatusFromSystem', 'businessUnit', 'bankAccount', 'date', 'accountCurrency', 'totalTransactionAmount', 'drCr', 'assignedTo']),
+  Cashbook:      new Set(['taskId', 'ageingDays', 'transactionStatusFromSystem', 'businessUnit', 'bankCode', 'date', 'amount', 'currency', 'assignedTo']),
+  Partial:       new Set(['taskId', 'ageingDays', 'transactionStatusFromSystem', 'businessUnit', 'bankAccount', 'matchIdRef', 'varianceAmount', 'assignedTo']),
+  CC_SUP_OTHERS: new Set(['taskId', 'ageingDays', 'transactionStatusFromSystem', 'businessUnit', 'bankAccount', 'date', 'currency', 'amount', 'assignedTo']),
 };
 
 function deriveSource(col) {

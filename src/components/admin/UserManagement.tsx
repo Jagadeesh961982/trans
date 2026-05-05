@@ -4,36 +4,63 @@ import Header from '../Header';
 import { UiButton, UiDialog, UiTextField } from '../ui/controls';
 import { getAllUsers, createUser, updateUser, deleteUser } from '../../services/mockApi';
 import { Avatar } from '../UiTable';
+import type { User } from '../../types';
 
-const ROLES    = ['admin', 'banking', 'business'];
-const BUS     = ['BU-1','BU-2','BU-3','BU-4','BU-5','BU-6','BU-7','BU-8','BU-9','BU-10'];
-const ROLE_LABEL = { admin: 'Admin', banking: 'Banking', business: 'Business' };
-const STATUS_CFG = { active: 'bg-green-50 text-green-700 ring-green-600/20', inactive: 'bg-gray-100 text-gray-500 ring-gray-400/20' };
+const ROLES    = ['admin', 'banking', 'business'] as const;
+const BUS      = ['BU-1','BU-2','BU-3','BU-4','BU-5','BU-6','BU-7','BU-8','BU-9','BU-10'];
+const ROLE_LABEL: Record<string, string> = { admin: 'Admin', banking: 'Banking', business: 'Business' };
+const STATUS_CFG: Record<string, string> = {
+  active:   'bg-green-50 text-green-700 ring-green-600/20',
+  inactive: 'bg-gray-100 text-gray-500 ring-gray-400/20',
+};
 
-const EMPTY_FORM = { name: '', email: '', password: '', role: 'business', businessUnit: 'BU-1', department: '', status: 'active' };
+interface UserForm {
+  name: string;
+  email: string;
+  password: string;
+  role: string;
+  businessUnit: string;
+  department: string;
+  status: string;
+}
 
-function UserModal({ isOpen, onClose, onSaved, editUser }) {
-  const [form, setForm] = useState(EMPTY_FORM);
+const EMPTY_FORM: UserForm = {
+  name: '', email: '', password: '', role: 'business', businessUnit: 'BU-1', department: '', status: 'active',
+};
+
+interface UserModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSaved?: () => void;
+  editUser: User | null;
+}
+
+function UserModal({ isOpen, onClose, onSaved, editUser }: UserModalProps) {
+  const [form, setForm]     = useState<UserForm>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError]   = useState('');
 
   useEffect(() => {
     if (!isOpen) { setForm(EMPTY_FORM); setError(''); return; }
-    if (editUser) setForm({ name: editUser.name, email: editUser.email, password: '', role: editUser.role, businessUnit: editUser.businessUnit || 'BU-1', department: editUser.department || '', status: editUser.status });
+    if (editUser) setForm({
+      name: editUser.name, email: editUser.email, password: '',
+      role: editUser.role, businessUnit: editUser.businessUnit ?? 'BU-1',
+      department: editUser.department ?? '', status: editUser.status,
+    });
   }, [isOpen, editUser]);
 
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k: keyof UserForm, v: string) => setForm(f => ({ ...f, [k]: v }));
 
   const handleSave = async () => {
     if (!form.name.trim() || !form.email.trim()) { setError('Name and email are required.'); return; }
     if (!editUser && !form.password.trim()) { setError('Password is required for new users.'); return; }
     setSaving(true); setError('');
     try {
-      if (editUser) await updateUser(editUser.id, form);
-      else          await createUser(form);
+      if (editUser) await updateUser(editUser.id, form as any);
+      else          await createUser(form as any);
       onSaved?.();
       onClose();
-    } catch (e) { setError(e.message); }
+    } catch (e: any) { setError(e.message); }
     finally { setSaving(false); }
   };
 
@@ -46,21 +73,23 @@ function UserModal({ isOpen, onClose, onSaved, editUser }) {
         </div>
 
         <div className="px-6 py-4 space-y-4 overflow-y-auto flex-1">
-          <UiTextField label="Full Name *" value={form.name} onChange={v => set('name', v)} placeholder="Jane Smith" />
-          <UiTextField label="Email Address *" type="email" value={form.email} onChange={v => set('email', v)} placeholder="jane@aviva.com" />
-          {!editUser && <UiTextField label="Password *" type="password" value={form.password} onChange={v => set('password', v)} placeholder="••••••••" />}
-          <UiTextField label="Department" value={form.department} onChange={v => set('department', v)} placeholder="e.g. Finance & Reconciliation" />
+          <UiTextField label="Full Name *" value={form.name} onChange={(v: string) => set('name', v)} placeholder="Jane Smith" />
+          <UiTextField label="Email Address *" type="email" value={form.email} onChange={(v: string) => set('email', v)} placeholder="jane@aviva.com" />
+          {!editUser && <UiTextField label="Password *" type="password" value={form.password} onChange={(v: string) => set('password', v)} placeholder="••••••••" />}
+          <UiTextField label="Department" value={form.department} onChange={(v: string) => set('department', v)} placeholder="e.g. Finance & Reconciliation" />
 
           <div className="flex gap-3">
             <div className="flex-1">
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Role</label>
-              <select value={form.role} onChange={e => set('role', e.target.value)} className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <select value={form.role} onChange={e => set('role', e.target.value)}
+                className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
                 {ROLES.map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
               </select>
             </div>
             <div className="flex-1">
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Business Unit</label>
-              <select value={form.businessUnit} onChange={e => set('businessUnit', e.target.value)} className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <select value={form.businessUnit} onChange={e => set('businessUnit', e.target.value)}
+                className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
                 <option value="">— None —</option>
                 {BUS.map(b => <option key={b}>{b}</option>)}
               </select>
@@ -70,7 +99,8 @@ function UserModal({ isOpen, onClose, onSaved, editUser }) {
           {editUser && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Status</label>
-              <select value={form.status} onChange={e => set('status', e.target.value)} className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <select value={form.status} onChange={e => set('status', e.target.value)}
+                className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
               </select>
@@ -82,7 +112,7 @@ function UserModal({ isOpen, onClose, onSaved, editUser }) {
 
         <div className="px-6 py-4 border-t border-gray-100 flex gap-3">
           <UiButton onPress={onClose} variant="secondary" className="flex-1">Cancel</UiButton>
-          <UiButton onPress={handleSave} variant="primary" disabled={saving} className="flex-1">
+          <UiButton onPress={handleSave} variant="primary" isDisabled={saving} className="flex-1">
             <CheckCircle className="w-4 h-4" />
             {saving ? 'Saving…' : editUser ? 'Save Changes' : 'Create User'}
           </UiButton>
@@ -93,15 +123,15 @@ function UserModal({ isOpen, onClose, onSaved, editUser }) {
 }
 
 export default function UserManagement() {
-  const [users, setUsers]       = useState([]);
-  const [total, setTotal]       = useState(0);
-  const [page, setPage]         = useState(1);
-  const [search, setSearch]     = useState('');
+  const [users, setUsers]           = useState<User[]>([]);
+  const [total, setTotal]           = useState(0);
+  const [page, setPage]             = useState(1);
+  const [search, setSearch]         = useState('');
   const [roleFilter, setRoleFilter] = useState('');
-  const [loading, setLoading]   = useState(false);
-  const [showModal, setShowModal] = useState(false);
-  const [editUser, setEditUser] = useState(null);
-  const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const [loading, setLoading]       = useState(false);
+  const [showModal, setShowModal]   = useState(false);
+  const [editUser, setEditUser]     = useState<User | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<User | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const LIMIT = 10;
 
@@ -109,14 +139,14 @@ export default function UserManagement() {
     setLoading(true);
     try {
       const res = await getAllUsers({ page, limit: LIMIT, search, role: roleFilter });
-      setUsers(res.data); setTotal(res.total);
+      setUsers(res.data as User[]); setTotal(res.total);
     } finally { setLoading(false); }
   }, [page, search, roleFilter, refreshKey]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { setPage(1); }, [search, roleFilter]);
 
-  const handleDelete = async id => {
+  const handleDelete = async (id: string) => {
     await deleteUser(id);
     setDeleteConfirm(null);
     setRefreshKey(k => k + 1);
@@ -136,9 +166,11 @@ export default function UserManagement() {
               <div className="relative w-64">
                 <SearchLg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                 <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search users…"
-                  className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                  className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                />
               </div>
-              <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)} className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)}
+                className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
                 <option value="">All Roles</option>
                 {ROLES.map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
               </select>
@@ -174,15 +206,18 @@ export default function UserManagement() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3.5"><span className="text-sm text-gray-700 capitalize">{ROLE_LABEL[u.role] || u.role}</span></td>
-                    <td className="px-4 py-3.5"><span className="font-mono text-xs text-gray-600">{u.businessUnit || '—'}</span></td>
-                    <td className="px-4 py-3.5"><span className="text-sm text-gray-600">{u.department || '—'}</span></td>
+                    <td className="px-4 py-3.5"><span className="text-sm text-gray-700 capitalize">{ROLE_LABEL[u.role] ?? u.role}</span></td>
+                    <td className="px-4 py-3.5"><span className="font-mono text-xs text-gray-600">{u.businessUnit ?? '—'}</span></td>
+                    <td className="px-4 py-3.5"><span className="text-sm text-gray-600">{u.department ?? '—'}</span></td>
                     <td className="px-4 py-3.5">
-                      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STATUS_CFG[u.status] || STATUS_CFG.inactive}`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${u.status === 'active' ? 'bg-green-500' : 'bg-gray-400'}`} />{u.status}
+                      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STATUS_CFG[u.status] ?? STATUS_CFG.inactive}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${u.status === 'active' ? 'bg-green-500' : 'bg-gray-400'}`} />
+                        {u.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5"><span className="text-sm text-gray-500">{u.lastLogin ? new Date(u.lastLogin).toLocaleDateString() : '—'}</span></td>
+                    <td className="px-4 py-3.5">
+                      <span className="text-sm text-gray-500">{u.lastLogin ? new Date(u.lastLogin).toLocaleDateString() : '—'}</span>
+                    </td>
                     <td className="px-4 py-3.5">
                       <div className="flex items-center gap-1">
                         <UiButton onPress={() => { setEditUser(u); setShowModal(true); }} variant="ghost" className="p-1.5 border-0 text-gray-400 hover:text-gray-600">
@@ -201,11 +236,17 @@ export default function UserManagement() {
 
           {/* Pagination */}
           <div className="px-6 py-3.5 border-t border-gray-200 flex items-center justify-between">
-            <p className="text-sm text-gray-600">Showing <span className="font-medium">{users.length}</span> of <span className="font-medium">{total}</span> users</p>
+            <p className="text-sm text-gray-600">
+              Showing <span className="font-medium">{users.length}</span> of <span className="font-medium">{total}</span> users
+            </p>
             <div className="flex items-center gap-2">
-              <UiButton disabled={page === 1} onPress={() => setPage(p => p - 1)} className="px-3.5 py-2 text-sm font-medium text-gray-600 disabled:opacity-40">Previous</UiButton>
+              <UiButton isDisabled={page === 1} onPress={() => setPage(p => p - 1)} className="px-3.5 py-2 text-sm font-medium text-gray-600 disabled:opacity-40">
+                Previous
+              </UiButton>
               <span className="text-sm text-gray-600 px-2">Page {page} of {totalPages}</span>
-              <UiButton disabled={page === totalPages} onPress={() => setPage(p => p + 1)} className="px-3.5 py-2 text-sm font-medium text-gray-600 disabled:opacity-40">Next</UiButton>
+              <UiButton isDisabled={page === totalPages} onPress={() => setPage(p => p + 1)} className="px-3.5 py-2 text-sm font-medium text-gray-600 disabled:opacity-40">
+                Next
+              </UiButton>
             </div>
           </div>
         </div>
@@ -213,14 +254,15 @@ export default function UserManagement() {
 
       <UserModal isOpen={showModal} onClose={() => setShowModal(false)} editUser={editUser} onSaved={() => setRefreshKey(k => k + 1)} />
 
-      {/* Delete confirm */}
       <UiDialog isOpen={!!deleteConfirm} onOpenChange={open => { if (!open) setDeleteConfirm(null); }}>
         <div className="p-6">
           <h2 className="text-lg font-semibold text-gray-900 mb-2">Delete User</h2>
-          <p className="text-sm text-gray-600 mb-5">Are you sure you want to delete <span className="font-semibold">{deleteConfirm?.name}</span>? This action cannot be undone.</p>
+          <p className="text-sm text-gray-600 mb-5">
+            Are you sure you want to delete <span className="font-semibold">{deleteConfirm?.name}</span>? This action cannot be undone.
+          </p>
           <div className="flex gap-3">
             <UiButton onPress={() => setDeleteConfirm(null)} variant="secondary" className="flex-1">Cancel</UiButton>
-            <UiButton onPress={() => handleDelete(deleteConfirm?.id)} variant="danger" className="flex-1">Delete User</UiButton>
+            <UiButton onPress={() => deleteConfirm && handleDelete(deleteConfirm.id)} variant="danger" className="flex-1">Delete User</UiButton>
           </div>
         </div>
       </UiDialog>

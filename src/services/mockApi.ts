@@ -1,10 +1,12 @@
 import { TRANSACTIONS, USERS } from '../data/mockData';
+import type { User } from '../types';
 
-let store = TRANSACTIONS.map(t => ({ ...t, comments: [...t.comments], auditLog: [...t.auditLog], splitChildren: [...t.splitChildren] }));
-let usersStore = USERS.map(u => ({ ...u }));
+let store: any[] = TRANSACTIONS.map((t: any) => ({ ...t, comments: [...t.comments], auditLog: [...t.auditLog], splitChildren: [...t.splitChildren] }));
+let usersStore: any[] = USERS.map((u: any) => ({ ...u }));
 
-// ─── Role map: app role → DSL permission key ─────────────────────────────────
-const ROLE_MAP = {
+// ─── Role map: app role → DSL permission key ──────────────────────────────────
+
+const ROLE_MAP: Record<string, string> = {
   banking:    'BANKING_USER',
   business:   'BUSINESS_USER',
   admin:      'ADMIN_USER',
@@ -12,7 +14,8 @@ const ROLE_MAP = {
 };
 
 // ─── fieldId → mock data property (only entries where they differ) ────────────
-const FIELD_ID_TO_DATA_KEY = {
+
+const FIELD_ID_TO_DATA_KEY: Record<string, string> = {
   uniqueIdentifierErp:            'erpId',
   entityAndNominal:               'entity',
   totalTransactionAmount:         'totalAmount',
@@ -28,9 +31,11 @@ const FIELD_ID_TO_DATA_KEY = {
   transactionStatusFromSystem:    'statusFromSystem',
 };
 
-// ─── fieldId → frontend renderer type ────────────────────────────────────────
-const FIELD_ID_TO_FIELD_TYPE = {
+// ─── fieldId → frontend renderer type ─────────────────────────────────────────
+
+const FIELD_ID_TO_FIELD_TYPE: Record<string, string> = {
   taskId:                         'task-id',
+  ageingDays:                     'ageing',
   type:                           'badge-type',
   workflowStatus:                 'badge-status',
   transactionStatusFromSystem:    'badge-status',
@@ -70,22 +75,33 @@ const FIELD_ID_TO_FIELD_TYPE = {
   entityAndNominal:               'mono',
 };
 
-// ─── Sub-key map for 'text-sub' renderer (secondary line content) ─────────────
-const FIELD_ID_SUB_KEY = { businessUnit: 'entity' };
+// ─── Sub-key map for 'text-sub' renderer ─────────────────────────────────────
 
-// ─── Default visible columns per type (showHeader:"N" in all DSL JSONs) ───────
-const DEFAULT_HEADER_FIELDS = {
-  Bank:     new Set(['taskId', 'workflowStatus', 'dataSource', 'businessUnit', 'bankAccount', 'date', 'totalTransactionAmount', 'drCr', 'narrative', 'assignedTo']),
-  Cashbook: new Set(['taskId', 'workflowStatus', 'dataSource', 'businessUnit', 'bankCode', 'date', 'amount', 'currency', 'assignedTo']),
-  Partial:  new Set(['taskId', 'workflowStatus', 'businessUnit', 'bankAccount', 'matchIdRef', 'varianceAmount', 'assignedTo']),
-  'CC/SUP': new Set(['taskId', 'workflowStatus', 'businessUnit', 'bankAccount', 'date', 'currency', 'amount', 'assignedTo']),
+const FIELD_ID_SUB_KEY: Record<string, string> = { businessUnit: 'entity' };
+
+// ─── Ageing field definition (inserted after taskId in every DSL type) ────────
+
+const AGEING_FIELD = {
+  label: 'Ageing', fieldId: 'ageingDays', type: 'number',
+  fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' },
 };
 
-// ─── DSL configs per transaction type (mirrors bank_grid_view_flow.json) ──────
-const TRANSACTION_DSL = {
+// ─── Default visible columns per type ────────────────────────────────────────
+
+const DEFAULT_HEADER_FIELDS: Record<string, Set<string>> = {
+  Bank:     new Set(['taskId', 'ageingDays', 'transactionStatusFromSystem', 'businessUnit', 'bankAccount', 'date', 'accountCurrency', 'totalTransactionAmount', 'drCr', 'assignedTo']),
+  Cashbook: new Set(['taskId', 'ageingDays', 'transactionStatusFromSystem', 'businessUnit', 'bankCode', 'date', 'amount', 'currency', 'assignedTo']),
+  Partial:  new Set(['taskId', 'ageingDays', 'transactionStatusFromSystem', 'businessUnit', 'bankAccount', 'matchIdRef', 'varianceAmount', 'assignedTo']),
+  'CC/SUP': new Set(['taskId', 'ageingDays', 'transactionStatusFromSystem', 'businessUnit', 'bankAccount', 'date', 'currency', 'amount', 'assignedTo']),
+};
+
+// ─── DSL configs ──────────────────────────────────────────────────────────────
+
+const TRANSACTION_DSL: Record<string, any[]> = {
   Bank: [
     { label: 'Task Id',                            fieldId: 'taskId',                         type: 'string',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    AGEING_FIELD,
     { label: 'Type',                               fieldId: 'type',                           type: 'enum',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
     { label: 'Unique Identifier (ERP)',            fieldId: 'uniqueIdentifierErp',            type: 'string',   description: 'Mapped from ERP / LiveCube Explorer.',
@@ -132,15 +148,15 @@ const TRANSACTION_DSL = {
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
     { label: 'Allocation Currency Amount',         fieldId: 'allocationCurrencyAmount',       type: 'number',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Responsible Team',                   fieldId: 'responsibleTeam',                type: 'dropdown', description: 'Business team responsible for this transaction.',
+    { label: 'Responsible Team',                   fieldId: 'responsibleTeam',                type: 'dropdown', description: 'Business team responsible.',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
     { label: 'Assigned To',                        fieldId: 'assignedTo',                     type: 'searchable_dropdown', description: 'Business User assigned to investigate.',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'System Allocation Reference',        fieldId: 'systemAllocationReference',      type: 'string',   description: 'Oracle Receipt Number entered by Banking Users.',
+    { label: 'System Allocation Reference',        fieldId: 'systemAllocationReference',      type: 'string',   description: 'Oracle Receipt Number.',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'HIDDEN', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Transaction Status (User)',           fieldId: 'transactionStatusUserUpdated',   type: 'enum',     description: 'User-editable status label. Does not drive workflow.',
+    { label: 'Transaction Status (User)',           fieldId: 'transactionStatusUserUpdated',   type: 'enum',     description: 'User-editable status label.',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Transaction Status (System)',         fieldId: 'transactionStatusFromSystem',    type: 'enum',     description: 'Authoritative status from workflow engine.',
+    { label: 'Status',                              fieldId: 'transactionStatusFromSystem',    type: 'enum',     description: 'Authoritative status from workflow engine.',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
     { label: 'Return to Source',                   fieldId: 'returnToSource',                 type: 'textarea', description: 'Reason for returning transaction to source.',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
@@ -151,6 +167,7 @@ const TRANSACTION_DSL = {
   Cashbook: [
     { label: 'Task Id',                     fieldId: 'taskId',                       type: 'string',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    AGEING_FIELD,
     { label: 'Type',                        fieldId: 'type',                         type: 'enum',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
     { label: 'Status',                      fieldId: 'workflowStatus',               type: 'enum',
@@ -169,7 +186,7 @@ const TRANSACTION_DSL = {
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
     { label: 'Transaction Ref',             fieldId: 'transactionRef',               type: 'string',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Description',                fieldId: 'description',                  type: 'string',
+    { label: 'Description',                 fieldId: 'description',                  type: 'string',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
     { label: 'Currency',                    fieldId: 'currency',                     type: 'string',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
@@ -177,7 +194,7 @@ const TRANSACTION_DSL = {
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
     { label: 'Account Amount',              fieldId: 'accountAmount',                type: 'number',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'DR / CR',                    fieldId: 'drCr',                         type: 'enum',
+    { label: 'DR / CR',                     fieldId: 'drCr',                         type: 'enum',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
     { label: 'Value Date',                  fieldId: 'valueDate',                    type: 'date',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
@@ -187,7 +204,7 @@ const TRANSACTION_DSL = {
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
     { label: 'Source',                      fieldId: 'source',                       type: 'string',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Policy/Claim/Invoice No.',    fieldId: 'ledgerRef',                    type: 'string',  description: 'Policy/Claim/Invoice Number or Ledger Allocation Reference.',
+    { label: 'Policy/Claim/Invoice No.',    fieldId: 'ledgerRef',                    type: 'string', description: 'Policy/Claim/Invoice Number or Ledger Allocation Reference.',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
     { label: 'Bank Statement Date',         fieldId: 'bankStatementDate',            type: 'date',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
@@ -195,54 +212,56 @@ const TRANSACTION_DSL = {
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
     { label: 'Void / Cancel / Reverse',     fieldId: 'voidCancelReverse',            type: 'enum',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Assigned To',                fieldId: 'assignedTo',                   type: 'searchable_dropdown', mandatoryToUpdate: 'Y',
+    { label: 'Assigned To',                 fieldId: 'assignedTo',                   type: 'searchable_dropdown', mandatoryToUpdate: 'Y',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
     { label: 'Transaction Status (User)',    fieldId: 'transactionStatusUserUpdated', type: 'enum',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Transaction Status (System)',  fieldId: 'transactionStatusFromSystem',  type: 'enum',
+    { label: 'Status',                      fieldId: 'transactionStatusFromSystem',  type: 'enum',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
   ],
 
   Partial: [
-    { label: 'Task Id',                    fieldId: 'taskId',                       type: 'string',
+    { label: 'Task Id',                     fieldId: 'taskId',                       type: 'string',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Type',                       fieldId: 'type',                         type: 'enum',
+    AGEING_FIELD,
+    { label: 'Type',                        fieldId: 'type',                         type: 'enum',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Status',                     fieldId: 'workflowStatus',               type: 'enum',
+    { label: 'Status',                      fieldId: 'workflowStatus',               type: 'enum',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Business Unit',              fieldId: 'businessUnit',                 type: 'string',
+    { label: 'Business Unit',               fieldId: 'businessUnit',                 type: 'string',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Bank Account',               fieldId: 'bankAccount',                  type: 'string',
+    { label: 'Bank Account',                fieldId: 'bankAccount',                  type: 'string',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Match ID / Ref',             fieldId: 'matchIdRef',                   type: 'string',   description: 'Match ID linking bank and cashbook entries.',
+    { label: 'Match ID / Ref',              fieldId: 'matchIdRef',                   type: 'string', description: 'Match ID linking bank and cashbook entries.',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Variance Amount',            fieldId: 'varianceAmount',               type: 'number',
+    { label: 'Variance Amount',             fieldId: 'varianceAmount',               type: 'number',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Date',                       fieldId: 'date',                         type: 'date',
+    { label: 'Date',                        fieldId: 'date',                         type: 'date',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Total Transaction Amount',   fieldId: 'totalTransactionAmount',       type: 'number',
+    { label: 'Total Transaction Amount',    fieldId: 'totalTransactionAmount',       type: 'number',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Bank Reference',             fieldId: 'bankReference',                type: 'string',
+    { label: 'Bank Reference',              fieldId: 'bankReference',                type: 'string',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Narrative',                  fieldId: 'narrative',                    type: 'string',
+    { label: 'Narrative',                   fieldId: 'narrative',                    type: 'string',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Allocation Details',         fieldId: 'allocationDetails',            type: 'textarea', description: 'Core reconciliation details.', mandatoryToUpdate: 'Y',
+    { label: 'Allocation Details',          fieldId: 'allocationDetails',            type: 'textarea', description: 'Core reconciliation details.', mandatoryToUpdate: 'Y',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Allocation Currency',        fieldId: 'allocationCurrency',           type: 'string',
+    { label: 'Allocation Currency',         fieldId: 'allocationCurrency',           type: 'string',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Allocation Amount',          fieldId: 'allocationCurrencyAmount',     type: 'number',
+    { label: 'Allocation Amount',           fieldId: 'allocationCurrencyAmount',     type: 'number',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Assigned To',               fieldId: 'assignedTo',                   type: 'searchable_dropdown', mandatoryToUpdate: 'Y',
+    { label: 'Assigned To',                 fieldId: 'assignedTo',                   type: 'searchable_dropdown', mandatoryToUpdate: 'Y',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Return to Source',           fieldId: 'returnToSource',               type: 'textarea',
+    { label: 'Return to Source',            fieldId: 'returnToSource',               type: 'textarea',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Transaction Status (System)', fieldId: 'transactionStatusFromSystem',  type: 'enum',
+    { label: 'Status',                      fieldId: 'transactionStatusFromSystem',  type: 'enum',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
   ],
 
   'CC/SUP': [
     { label: 'Task Id',                     fieldId: 'taskId',                       type: 'string',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
+    AGEING_FIELD,
     { label: 'Type',                        fieldId: 'type',                         type: 'enum',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
     { label: 'Status',                      fieldId: 'workflowStatus',               type: 'enum',
@@ -265,22 +284,21 @@ const TRANSACTION_DSL = {
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
     { label: 'Transaction Method',          fieldId: 'transactionMethod',            type: 'string',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Policy/Claim/Invoice No.',    fieldId: 'ledgerRef',                    type: 'string',  description: 'Policy/Claim/Invoice Number or Ledger Reference.',
+    { label: 'Policy/Claim/Invoice No.',    fieldId: 'ledgerRef',                    type: 'string', description: 'Policy/Claim/Invoice Number or Ledger Reference.',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
     { label: 'Bank Statement Date',         fieldId: 'bankStatementDate',            type: 'date',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
     { label: 'Bank Statement Ref',          fieldId: 'bankStatementRef',             type: 'string',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Assigned To',                fieldId: 'assignedTo',                   type: 'searchable_dropdown', mandatoryToUpdate: 'Y',
+    { label: 'Assigned To',                 fieldId: 'assignedTo',                   type: 'searchable_dropdown', mandatoryToUpdate: 'Y',
       fieldPermissions: { BANKING_USER: 'READ_WRITE', BUSINESS_USER: 'READ_WRITE', SUPERVISOR: 'READ_WRITE', ADMIN_USER: 'READ_ONLY' } },
-    { label: 'Transaction Status (System)',  fieldId: 'transactionStatusFromSystem',  type: 'enum',
+    { label: 'Status',                      fieldId: 'transactionStatusFromSystem',  type: 'enum',
       fieldPermissions: { BANKING_USER: 'READ_ONLY', BUSINESS_USER: 'READ_ONLY', SUPERVISOR: 'READ_ONLY', ADMIN_USER: 'READ_ONLY' } },
   ],
 };
 
-// Fields always returned regardless of the `fields` param — needed for RBAC,
-// detail view seeding, rendering helpers, and normalization shims.
-// All values here are dataKey names (mock data properties after normalize()).
+// ─── Always-include fields ────────────────────────────────────────────────────
+
 const ALWAYS_INCLUDE = new Set([
   'id', 'type', 'workflowStatus', 'taskId', 'isSplitParent',
   'currency', 'drCr', 'entity', 'accountCurrency',
@@ -288,74 +306,88 @@ const ALWAYS_INCLUDE = new Set([
   'narrative', 'description',
   'totalAmount', 'amount',
   'statusFromSystem', 'assignedTo', 'responsibleTeam', 'statusUserUpdated',
-  'transactionId', 'matchIdRef', 'varianceAmount',
+  'transactionId', 'matchIdRef', 'varianceAmount', 'ageingDays',
 ]);
 
-const delay = (ms = 300) => new Promise(r => setTimeout(r, ms));
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
-const paginate = (arr, page, limit) => {
-  const total = arr.length;
+const delay = (ms = 300) => new Promise<void>(r => setTimeout(r, ms));
+
+const paginate = (arr: any[], page: number, limit: number) => {
+  const total      = arr.length;
   const totalPages = Math.ceil(total / limit) || 1;
   return { data: arr.slice((page - 1) * limit, page * limit), total, page, limit, totalPages };
 };
 
-// Normalize new schema → old display field names so existing column defs keep working
-const normalize = t => {
-  const statusMap = { UNMATCHED: 'Pending', ALLOCATED: 'Processing', IN_PROGRESS: 'Processing', RESOLVED: 'Completed', SPLIT: 'Completed' };
+// Mock ageing: deterministic value derived from taskId so each run is consistent
+function mockAgeingDays(t: any): number {
+  if (t.ageingDays !== undefined) return t.ageingDays;
+  const seed = (t.taskId || '').replace(/\D/g, '');
+  const n    = parseInt(seed.slice(-2) || '0');
+  return (n % 44) + 1; // 1–44 days
+}
+
+const normalize = (t: any): any => {
+  const statusMap: Record<string, string> = {
+    UNMATCHED:   'New',
+    ALLOCATED:   'In Review',
+    IN_PROGRESS: 'Processing',
+    RESOLVED:    'Submitted',
+    SPLIT:       'Closed',
+    REJECTED:    'Rejected',
+  };
   return {
     ...t,
-    // existing column compat
-    statusFromSystem: statusMap[t.workflowStatus] || 'Pending',
-    assignedTo: t.assignedToName || null,
-    responsibleTeam: t.assignedToBU || null,
-    statusUserUpdated: (t.updatedAt || t.date || '').slice(0, 10),
-    // cashbook / CC-SUP compat
-    transactionId: t.transactionId ?? t.erpId,
-    transactionRef: t.transactionRef ?? t.bankRef,
-    description: t.description ?? t.narrative,
-    amount: t.amount ?? t.totalAmount,
-    accountAmount: t.accountAmount ?? t.totalAmount,
-    valueDate: t.valueDate ?? t.date,
-    transactionMethod: t.transactionMethod ?? t.trnType ?? null,
-    transactionType: t.transactionType ?? t.trnType ?? null,
-    source: t.source ?? t.dataSource,
-    additionalInfo: t.additionalInfo ?? null,
-    otherInfo: t.otherInfo ?? null,
-    originCurrency: t.originCurrency ?? t.transactionOriginationCurrency ?? null,
-    sysAllocRef: t.sysAllocRef ?? t.allocationReference ?? null,
-    returnToSource: t.returnToSource ?? null,
-    documentNumber: t.documentNumber ?? null,
-    // partial compat
-    matchIdRef: t.matchIdRef ?? t.bankRef,
-    varianceAmount: t.varianceAmount ?? t.unallocatedValue,
-    cbDataSource: t.cbDataSource ?? t.dataSource,
-    transactionDate: t.transactionDate ?? t.date,
-    accountCurrency: t.accountCurrency ?? t.currency,
-    policyClaimId: t.policyClaimId ?? null,
-    additionalRef: t.additionalRef ?? null,
-    ledgerRef: t.ledgerRef ?? t.allocationReference ?? null,
-    bankStatementDate: t.bankStatementDate ?? null,
-    bankStatementRef: t.bankStatementRef ?? t.bankRef ?? null,
-    voidCancelReverse: t.voidCancelReverse ?? null,
-    reason: t.reason ?? null,
+    statusFromSystem:   statusMap[t.workflowStatus] || 'Pending',
+    assignedTo:         t.assignedToName || null,
+    responsibleTeam:    t.assignedToBU || null,
+    statusUserUpdated:  (t.updatedAt || t.date || '').slice(0, 10),
+    transactionId:      t.transactionId ?? t.erpId,
+    transactionRef:     t.transactionRef ?? t.bankRef,
+    description:        t.description ?? t.narrative,
+    amount:             t.amount ?? t.totalAmount,
+    accountAmount:      t.accountAmount ?? t.totalAmount,
+    valueDate:          t.valueDate ?? t.date,
+    transactionMethod:  t.transactionMethod ?? t.trnType ?? null,
+    transactionType:    t.transactionType ?? t.trnType ?? null,
+    source:             t.source ?? t.dataSource,
+    additionalInfo:     t.additionalInfo ?? null,
+    otherInfo:          t.otherInfo ?? null,
+    originCurrency:     t.originCurrency ?? t.transactionOriginationCurrency ?? null,
+    sysAllocRef:        t.sysAllocRef ?? t.allocationReference ?? null,
+    returnToSource:     t.returnToSource ?? null,
+    documentNumber:     t.documentNumber ?? null,
+    matchIdRef:         t.matchIdRef ?? t.bankRef,
+    varianceAmount:     t.varianceAmount ?? t.unallocatedValue,
+    cbDataSource:       t.cbDataSource ?? t.dataSource,
+    transactionDate:    t.transactionDate ?? t.date,
+    accountCurrency:    t.accountCurrency ?? t.currency,
+    policyClaimId:      t.policyClaimId ?? null,
+    additionalRef:      t.additionalRef ?? null,
+    ledgerRef:          t.ledgerRef ?? t.allocationReference ?? null,
+    bankStatementDate:  t.bankStatementDate ?? null,
+    bankStatementRef:   t.bankStatementRef ?? t.bankRef ?? null,
+    voidCancelReverse:  t.voidCancelReverse ?? null,
+    reason:             t.reason ?? null,
+    ageingDays:         mockAgeingDays(t),
   };
 };
 
-const matches = (t, q) => {
+const matches = (t: any, q: string): boolean => {
   if (!q) return true;
   const s = q.toLowerCase();
   return [t.id, t.taskId, t.narrative, t.payerName, t.bankRef, t.customerRef, t.bankAccount, t.trnType, t.entity, t.type, t.assignedToName, t.erpId, t.businessUnit, t.assignedToBU, t.dataSource, t.currency]
     .some(v => (v || '').toLowerCase().includes(s));
 };
 
-const newAudit = (action, userId, userName, details) => ({
+const newAudit = (action: string, userId: string, userName: string, details: string) => ({
   id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
   action, userId, userName, details, timestamp: new Date().toISOString(),
 });
 
 // ─── DSL API ──────────────────────────────────────────────────────────────────
 
-function deriveSource(f) {
+function deriveSource(f: any): string {
   const { BANKING_USER: b, BUSINESS_USER: bu, SUPERVISOR: s } = f.fieldPermissions;
   if (f.type === 'searchable_dropdown' || f.type === 'dropdown') return 'dropdown';
   if (b === 'READ_WRITE' && bu !== 'READ_WRITE' && s !== 'READ_WRITE') return 'manual-banking';
@@ -364,12 +396,12 @@ function deriveSource(f) {
   return 'system';
 }
 
-export async function getColumnConfig(transactionType, appRole) {
+export async function getColumnConfig(transactionType: string, appRole: string) {
   await delay(80);
-  const dslKey     = ROLE_MAP[appRole] ?? 'ADMIN_USER';
-  const fields     = TRANSACTION_DSL[transactionType];
+  const dslKey    = ROLE_MAP[appRole] ?? 'ADMIN_USER';
+  const fields    = TRANSACTION_DSL[transactionType];
   if (!fields) return [];
-  const headerSet  = DEFAULT_HEADER_FIELDS[transactionType] ?? new Set();
+  const headerSet  = DEFAULT_HEADER_FIELDS[transactionType] ?? new Set<string>();
   const rightAlign = new Set(['amount', 'unallocated', 'variance', 'plain-amount', 'alloc-amount']);
 
   return fields
@@ -381,7 +413,7 @@ export async function getColumnConfig(transactionType, appRole) {
       const subKey     = FIELD_ID_SUB_KEY[f.fieldId];
       return {
         fieldId:     f.fieldId,
-        key:         f.fieldId,   // UiTable uses col.key for React identity & visibility set
+        key:         f.fieldId,
         dataKey,
         label:       f.label,
         fieldType,
@@ -392,42 +424,63 @@ export async function getColumnConfig(transactionType, appRole) {
         mandatory:   f.mandatoryToUpdate === 'Y',
         description: f.description ?? '',
         source:      deriveSource(f),
-        ...(subKey            ? { subKey }          : {}),
-        ...(rightAlign.has(fieldType) ? { align: 'right' } : {}),
+        ...(subKey                    ? { subKey }          : {}),
+        ...(rightAlign.has(fieldType) ? { align: 'right' }  : {}),
       };
     });
 }
 
-const ROLE_HIERARCHY_DSL = {
-  identifier: 'roleHierarchy',
-  peerAllocationRule: 'ALLOCATE_TO_PEER_ONLY_IF_COMMENT_PROVIDED',
-  roles: {
-    admin:        { canAllocateTo: { subordinates: ['bankingUser', 'businessUser'], peers: ['admin'] },       canReceiveFrom: ['admin'] },
-    bankingUser:  { canAllocateTo: { subordinates: ['businessUser'],                peers: ['bankingUser'] }, canReceiveFrom: ['admin'] },
-    businessUser: { canAllocateTo: { subordinates: [],                              peers: ['businessUser'] },canReceiveFrom: ['admin', 'bankingUser'] },
-  },
-};
+export async function getTransactionTypes() {
+  await delay(50);
+  return [
+    { identifier: 'Bank',    label: 'Bank' },
+    { identifier: 'Cashbook', label: 'Cashbook' },
+    { identifier: 'Partial',  label: 'Partial' },
+    { identifier: 'CC/SUP',   label: 'CC/SUP' },
+  ];
+}
 
 export async function getRoleHierarchy() {
   await delay(50);
-  return ROLE_HIERARCHY_DSL;
+  return {
+    identifier: 'roleHierarchy',
+    peerAllocationRule: 'ALLOCATE_TO_PEER_ONLY_IF_COMMENT_PROVIDED',
+    roles: {
+      admin:        { canAllocateTo: { subordinates: ['bankingUser', 'businessUser'], peers: ['admin'] },       canReceiveFrom: ['admin'] },
+      bankingUser:  { canAllocateTo: { subordinates: ['businessUser'],                peers: ['bankingUser'] }, canReceiveFrom: ['admin'] },
+      businessUser: { canAllocateTo: { subordinates: [],                              peers: ['businessUser'] },canReceiveFrom: ['admin', 'bankingUser'] },
+    },
+  };
 }
 
 // ─── Transactions ─────────────────────────────────────────────────────────────
 
-export async function getTransactions({ page = 1, limit = 10, search = '', workflowStatus = '', type = '', assignedToUserId = '', dateFrom = '', dateTo = '', fields } = {}) {
+export async function getTransactions({
+  page = 1, limit = 20, search = '', workflowStatus = '', type = '',
+  assignedToUserId = '', dateFrom = '', dateTo = '', fields = [] as string[],
+  identifier = '', appRole = '', filters = [] as any[],
+} = {}) {
   await delay();
+  const txType = identifier || type;
   let filtered = store.filter(t => {
+    if (txType && t.type !== txType) return false;
     if (workflowStatus && t.workflowStatus !== workflowStatus) return false;
-    if (type && t.type !== type) return false;
     if (assignedToUserId && t.assignedToUserId !== assignedToUserId) return false;
     if (dateFrom && t.date < dateFrom) return false;
     if (dateTo && t.date > dateTo) return false;
+    if (filters.length) {
+      const n = normalize(t);
+      for (const f of filters) {
+        const dataKey = FIELD_ID_TO_DATA_KEY[f.fieldId] ?? f.fieldId;
+        const val     = String(n[dataKey] ?? t[dataKey] ?? '');
+        if (f.operator === 'EQ'       && val !== String(f.value))                     return false;
+        if (f.operator === 'CONTAINS' && !val.toLowerCase().includes(String(f.value).toLowerCase())) return false;
+      }
+    }
     return matches(t, search);
   });
-  filtered.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+  filtered.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   const result = paginate(filtered, page, limit);
-  // fields param carries fieldIds; map them to dataKeys for projection against normalized data
   const fieldDataKeys = fields?.length
     ? new Set([...ALWAYS_INCLUDE, ...fields.map(fid => FIELD_ID_TO_DATA_KEY[fid] ?? fid)])
     : null;
@@ -441,14 +494,42 @@ export async function getTransactions({ page = 1, limit = 10, search = '', workf
   };
 }
 
-export async function getTransactionById(id) {
+export async function markCompleted(id: string, { reason }: { reason: string }, currentUser: any) {
+  await delay(400);
+  const idx = store.findIndex(t => t.id === id);
+  if (idx === -1) throw new Error('Transaction not found');
+  store[idx] = {
+    ...store[idx],
+    workflowStatus:    'RESOLVED',
+    completionReason:  reason,
+    updatedAt:         new Date().toISOString(),
+    auditLog: [...store[idx].auditLog, newAudit('RESOLVED', currentUser.id, currentUser.name, `Marked complete. Reason: ${reason}`)],
+  };
+  return normalize(store[idx]);
+}
+
+export async function reopenTransaction(id: string, currentUser: any) {
+  await delay(400);
+  const idx = store.findIndex(t => t.id === id);
+  if (idx === -1) throw new Error('Transaction not found');
+  store[idx] = {
+    ...store[idx],
+    workflowStatus:   'UNMATCHED',
+    completionReason: null,
+    updatedAt:        new Date().toISOString(),
+    auditLog: [...store[idx].auditLog, newAudit('REOPENED', currentUser.id, currentUser.name, 'Transaction reopened')],
+  };
+  return normalize(store[idx]);
+}
+
+export async function getTransactionById(id: string) {
   await delay(200);
   const t = store.find(t => t.id === id);
   if (!t) throw new Error('Transaction not found');
   return normalize(t);
 }
 
-export async function allocateTransaction(id, { assignedToUserId, notes }, currentUser) {
+export async function allocateTransaction(id: string, { assignedToUserId, notes }: any, currentUser: any) {
   await delay(400);
   const idx = store.findIndex(t => t.id === id);
   if (idx === -1) throw new Error('Transaction not found');
@@ -465,12 +546,12 @@ export async function allocateTransaction(id, { assignedToUserId, notes }, curre
   return normalize(store[idx]);
 }
 
-export async function splitTransaction(id, { splits }, currentUser) {
+export async function splitTransaction(id: string, { splits }: any, currentUser: any) {
   await delay(500);
   const pidx = store.findIndex(t => t.id === id);
   if (pidx === -1) throw new Error('Transaction not found');
   const parent = store[pidx];
-  const children = splits.map((s, i) => {
+  const children = splits.map((s: any, i: number) => {
     const user = usersStore.find(u => u.id === s.assignedToUserId);
     return {
       ...parent, id: `${parent.id}-S${i + 1}`, taskId: `${parent.taskId}-S${i + 1}`,
@@ -483,12 +564,12 @@ export async function splitTransaction(id, { splits }, currentUser) {
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     };
   });
-  store[pidx] = { ...parent, workflowStatus: 'SPLIT', isSplitParent: true, splitChildren: children.map(c => c.id), updatedAt: new Date().toISOString(), auditLog: [...parent.auditLog, newAudit('SPLIT', currentUser.id, currentUser.name, `Split into ${splits.length} sub-transactions`)] };
+  store[pidx] = { ...parent, workflowStatus: 'SPLIT', isSplitParent: true, splitChildren: children.map((c: any) => c.id), updatedAt: new Date().toISOString(), auditLog: [...parent.auditLog, newAudit('SPLIT', currentUser.id, currentUser.name, `Split into ${splits.length} sub-transactions`)] };
   store = [...store, ...children];
   return { parent: normalize(store[pidx]), children: children.map(normalize) };
 }
 
-export async function startInvestigation(id, currentUser) {
+export async function startInvestigation(id: string, currentUser: any) {
   await delay(300);
   const idx = store.findIndex(t => t.id === id);
   if (idx === -1) throw new Error('Transaction not found');
@@ -496,7 +577,7 @@ export async function startInvestigation(id, currentUser) {
   return normalize(store[idx]);
 }
 
-export async function submitInvestigation(id, fields, currentUser) {
+export async function submitInvestigation(id: string, fields: any, currentUser: any) {
   await delay(400);
   const idx = store.findIndex(t => t.id === id);
   if (idx === -1) throw new Error('Transaction not found');
@@ -519,7 +600,7 @@ export async function submitInvestigation(id, fields, currentUser) {
   return normalize(store[idx]);
 }
 
-export async function reassignTransaction(id, { assignedToUserId, reason }, currentUser) {
+export async function reassignTransaction(id: string, { assignedToUserId, reason }: any, currentUser: any) {
   await delay(400);
   const idx = store.findIndex(t => t.id === id);
   if (idx === -1) throw new Error('Transaction not found');
@@ -534,7 +615,7 @@ export async function reassignTransaction(id, { assignedToUserId, reason }, curr
   return normalize(store[idx]);
 }
 
-export async function addComment(id, { text, mentions = [] }, currentUser) {
+export async function addComment(id: string, { text, mentions = [] }: any, currentUser: any) {
   await delay(200);
   const idx = store.findIndex(t => t.id === id);
   if (idx === -1) throw new Error('Transaction not found');
@@ -549,32 +630,32 @@ export async function getBusinessUsers({ search = '' } = {}) {
   await delay(200);
   return usersStore
     .filter(u => u.role === 'business' && u.status === 'active')
-    .filter(u => !search || [u.name, u.email, u.businessUnit, u.department].some(v => (v || '').toLowerCase().includes(search.toLowerCase())))
-    .map(({ password: _, ...u }) => u);
+    .filter(u => !search || [u.name, u.email, u.businessUnit, u.department].some((v: any) => (v || '').toLowerCase().includes(search.toLowerCase())))
+    .map(({ password: _, ...u }: any) => u);
 }
 
 export async function getAllUsers({ page = 1, limit = 20, search = '', role = '', status = '' } = {}) {
   await delay(300);
-  let list = usersStore.filter(u => {
+  const list = usersStore.filter(u => {
     if (role && u.role !== role) return false;
     if (status && u.status !== status) return false;
-    if (search) { const q = search.toLowerCase(); return [u.name, u.email, u.department].some(v => (v || '').toLowerCase().includes(q)); }
+    if (search) { const q = search.toLowerCase(); return [u.name, u.email, u.department].some((v: any) => (v || '').toLowerCase().includes(q)); }
     return true;
   });
   const result = paginate(list, page, limit);
-  return { ...result, data: result.data.map(({ password: _, ...u }) => u) };
+  return { ...result, data: result.data.map(({ password: _, ...u }: any) => u) };
 }
 
-export async function createUser(data) {
+export async function createUser(data: Partial<User> & { password?: string }) {
   await delay(400);
   if (usersStore.find(u => u.email === data.email)) throw new Error('Email already exists');
-  const user = { id: `usr-${Date.now()}`, ...data, createdAt: new Date().toISOString(), lastLogin: null, avatar: (data.name || '?').split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) };
+  const user: any = { id: `usr-${Date.now()}`, ...data, createdAt: new Date().toISOString(), lastLogin: null, avatar: ((data.name || '?').split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)) };
   usersStore.push(user);
   const { password: _, ...safe } = user;
   return safe;
 }
 
-export async function updateUser(id, data) {
+export async function updateUser(id: string, data: Partial<User>) {
   await delay(300);
   const idx = usersStore.findIndex(u => u.id === id);
   if (idx === -1) throw new Error('User not found');
@@ -583,7 +664,7 @@ export async function updateUser(id, data) {
   return safe;
 }
 
-export async function deleteUser(id) {
+export async function deleteUser(id: string) {
   await delay(300);
   usersStore = usersStore.filter(u => u.id !== id);
   return { success: true };
@@ -593,25 +674,27 @@ export async function deleteUser(id) {
 
 export async function getDashboardMetrics() {
   await delay(400);
-  const byStatus = ['UNMATCHED', 'ALLOCATED', 'IN_PROGRESS', 'RESOLVED', 'SPLIT'].reduce((acc, s) => { acc[s] = store.filter(t => t.workflowStatus === s).length; return acc; }, {});
+  const byStatus = ['UNMATCHED', 'ALLOCATED', 'IN_PROGRESS', 'RESOLVED', 'SPLIT'].reduce((acc: any, s) => {
+    acc[s] = store.filter(t => t.workflowStatus === s).length; return acc;
+  }, {});
   const byType = ['Bank', 'Cashbook', 'Partial', 'CC/SUP'].map(type => ({ type, count: store.filter(t => t.type === type).length }));
   const resolved = store.filter(t => t.workflowStatus === 'RESOLVED');
-  const avgDays = resolved.length ? (resolved.reduce((s, t) => s + (new Date(t.updatedAt) - new Date(t.createdAt)) / 86400000, 0) / resolved.length).toFixed(1) : 0;
+  const avgDays = resolved.length ? (resolved.reduce((s, t) => s + (new Date(t.updatedAt).getTime() - new Date(t.createdAt).getTime()) / 86400000, 0) / resolved.length).toFixed(1) : 0;
   const last7 = Array.from({ length: 7 }, (_, i) => { const d = new Date('2026-04-27'); d.setDate(d.getDate() - (6 - i)); const ds = d.toISOString().slice(0, 10); return { date: ds, count: store.filter(t => t.date === ds).length }; });
   return { byStatus, byType, totalTransactions: store.length, totalAmount: store.reduce((s, t) => s + t.totalAmount, 0), avgResolutionDays: avgDays, last7Days: last7 };
 }
 
 export async function getAuditTrail({ page = 1, limit = 15, search = '', action = '', dateFrom = '', dateTo = '' } = {}) {
   await delay(300);
-  let entries = [];
-  store.forEach(txn => txn.auditLog.forEach(e => entries.push({ ...e, transactionId: txn.id, taskId: txn.taskId, transactionType: txn.type, amount: txn.totalAmount, currency: txn.currency })));
+  let entries: any[] = [];
+  store.forEach(txn => txn.auditLog.forEach((e: any) => entries.push({ ...e, transactionId: txn.id, taskId: txn.taskId, transactionType: txn.type, amount: txn.totalAmount, currency: txn.currency })));
   entries = entries.filter(e => {
     if (action && e.action !== action) return false;
     if (dateFrom && e.timestamp < dateFrom) return false;
     if (dateTo && e.timestamp > dateTo + 'T23:59:59Z') return false;
-    if (search) { const q = search.toLowerCase(); return [e.transactionId, e.taskId, e.userName, e.details, e.action].some(v => (v || '').toLowerCase().includes(q)); }
+    if (search) { const q = search.toLowerCase(); return [e.transactionId, e.taskId, e.userName, e.details, e.action].some((v: any) => (v || '').toLowerCase().includes(q)); }
     return true;
   });
-  entries.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+  entries.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
   return paginate(entries, page, limit);
 }

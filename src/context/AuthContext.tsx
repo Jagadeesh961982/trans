@@ -1,10 +1,18 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { USERS } from '../data/mockData';
+import type { User } from '../types';
 
-const AuthContext = createContext(null);
+interface AuthContextValue {
+  currentUser: User | null;
+  loading: boolean;
+  login: (email: string, password: string) => User;
+  logout: () => void;
+}
 
-export function AuthProvider({ children }) {
-  const [currentUser, setCurrentUser] = useState(null);
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -15,8 +23,8 @@ export function AuthProvider({ children }) {
     setLoading(false);
   }, []);
 
-  const login = (email, password) => {
-    const user = USERS.find(u => u.email === email && u.password === password);
+  const login = (email: string, password: string): User => {
+    const user = (USERS as any[]).find((u: any) => u.email === email && u.password === password);
     if (!user) throw new Error('Invalid email or password');
     if (user.status === 'inactive') throw new Error('Account is inactive. Contact your administrator.');
     const { password: _, ...safe } = user;
@@ -37,7 +45,7 @@ export function AuthProvider({ children }) {
   );
 }
 
-export const useAuth = () => {
+export const useAuth = (): AuthContextValue => {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;

@@ -4,17 +4,25 @@ import { UiButton, UiDialog } from '../ui/controls';
 import { getBusinessUsers, allocateTransaction } from '../../services/mockApi';
 import { useAuth } from '../../context/AuthContext';
 import { Avatar } from '../UiTable';
+import type { Transaction, User } from '../../types';
 
-export default function AllocationModal({ transaction: tx, isOpen, onClose, onSuccess }) {
+interface Props {
+  transaction: Transaction;
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess?: (updated: Transaction) => void;
+}
+
+export default function AllocationModal({ transaction: tx, isOpen, onClose, onSuccess }: Props) {
   const { currentUser } = useAuth();
-  const [search, setSearch]       = useState('');
-  const [users, setUsers]         = useState([]);
-  const [selected, setSelected]   = useState(null);
-  const [notes, setNotes]         = useState('');
-  const [loading, setLoading]     = useState(false);
+  const [search, setSearch]         = useState('');
+  const [users, setUsers]           = useState<User[]>([]);
+  const [selected, setSelected]     = useState<User | null>(null);
+  const [notes, setNotes]           = useState('');
+  const [loading, setLoading]       = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError]         = useState('');
-  const searchRef = useRef(null);
+  const [error, setError]           = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!isOpen) { setSearch(''); setSelected(null); setNotes(''); setError(''); return; }
@@ -39,11 +47,9 @@ export default function AllocationModal({ transaction: tx, isOpen, onClose, onSu
       const updated = await allocateTransaction(tx.id, { assignedToUserId: selected.id, notes }, currentUser);
       onSuccess?.(updated);
       onClose();
-    } catch (e) { setError(e.message); }
+    } catch (e: any) { setError(e.message); }
     finally { setSubmitting(false); }
   };
-
-  if (!tx) return null;
 
   return (
     <UiDialog isOpen={isOpen} onOpenChange={open => { if (!open) onClose(); }}>
@@ -52,16 +58,19 @@ export default function AllocationModal({ transaction: tx, isOpen, onClose, onSu
         <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-gray-100">
           <div>
             <h2 className="text-lg font-semibold text-gray-900">Allocate Transaction</h2>
-            <p className="text-sm text-gray-500 mt-0.5">{tx.taskId} · {tx.narrative || tx.description}</p>
+            <p className="text-sm text-gray-500 mt-0.5">{tx.taskId} · {String(tx.narrative ?? tx.description ?? '')}</p>
           </div>
-          <UiButton onPress={onClose} variant="ghost" className="p-2 border-0"><XClose className="w-5 h-5" /></UiButton>
+          <UiButton onPress={onClose} variant="ghost" className="p-2 border-0">
+            <XClose className="w-5 h-5" />
+          </UiButton>
         </div>
 
         {/* Amount banner */}
         <div className="mx-6 mt-4 p-3 rounded-lg bg-gray-50 border border-gray-200 flex items-center justify-between">
           <span className="text-sm text-gray-600">Amount</span>
           <span className={`text-base font-semibold ${tx.drCr === 'CR' ? 'text-green-700' : 'text-red-600'}`}>
-            {tx.drCr === 'CR' ? '+' : '−'}{new Intl.NumberFormat('en-US', { minimumFractionDigits: 2 }).format(tx.totalAmount)} {tx.currency}
+            {tx.drCr === 'CR' ? '+' : '−'}
+            {new Intl.NumberFormat('en-US', { minimumFractionDigits: 2 }).format(tx.totalAmount as number)} {tx.currency as string}
           </span>
         </div>
 
@@ -108,7 +117,9 @@ export default function AllocationModal({ transaction: tx, isOpen, onClose, onSu
 
         {/* Notes */}
         <div className="px-6 pt-2">
-          <label className="block text-sm font-medium text-gray-700 mb-1.5">Notes <span className="font-normal text-gray-400">(optional)</span></label>
+          <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            Notes <span className="font-normal text-gray-400">(optional)</span>
+          </label>
           <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2}
             placeholder="Add any context for the assignee…"
             className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
@@ -120,7 +131,7 @@ export default function AllocationModal({ transaction: tx, isOpen, onClose, onSu
         {/* Footer */}
         <div className="px-6 py-4 border-t border-gray-100 flex gap-3 mt-2">
           <UiButton onPress={onClose} variant="secondary" className="flex-1">Cancel</UiButton>
-          <UiButton onPress={handleAllocate} variant="primary" disabled={!selected || submitting} className="flex-1">
+          <UiButton onPress={handleAllocate} variant="primary" isDisabled={!selected || submitting} className="flex-1">
             <UserPlus01 className="w-4 h-4" />
             {submitting ? 'Allocating…' : `Allocate${selected ? ` to ${selected.name.split(' ')[0]}` : ''}`}
           </UiButton>

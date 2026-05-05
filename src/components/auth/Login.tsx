@@ -20,11 +20,11 @@ export default function Login() {
 
   if (currentUser) return <Navigate to="/" replace />;
 
-  const handleSubmit = e => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(''); setLoading(true);
     try { login(email.trim(), password); }
-    catch (err) { setError(err.message); }
+    catch (err: any) { setError(err.message); }
     finally { setLoading(false); }
   };
 
@@ -36,7 +36,7 @@ export default function Login() {
           <div className="inline-flex items-center justify-center w-16 h-16 bg-brand-600 rounded-2xl mb-4 shadow-lg">
             <Shield01 className="w-8 h-8 text-white" />
           </div>
-          <h1 className="text-2xl font-bold text-white">Aviva Reconciliation</h1>
+          <h1 className="text-2xl font-bold text-white">Bankflow Central</h1>
           <p className="text-slate-400 text-sm mt-1">Bank Transaction Management Platform</p>
         </div>
 
@@ -79,7 +79,8 @@ export default function Login() {
             <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-3">Demo credentials — click to fill</p>
             <div className="space-y-2">
               {DEMO.map(d => (
-                <button key={d.role} type="button" onClick={() => { setEmail(d.email); setPassword(d.password); setError(''); }}
+                <button key={d.role} type="button"
+                  onClick={() => { setEmail(d.email); setPassword(d.password); setError(''); }}
                   className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border text-sm font-medium transition-opacity hover:opacity-80 ${d.cls}`}>
                   <span>{d.role}</span>
                   <span className="font-mono text-xs opacity-70">{d.email}</span>

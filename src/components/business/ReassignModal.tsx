@@ -4,12 +4,20 @@ import { UiButton, UiDialog } from '../ui/controls';
 import { getBusinessUsers, reassignTransaction } from '../../services/mockApi';
 import { useAuth } from '../../context/AuthContext';
 import { Avatar } from '../UiTable';
+import type { Transaction, User } from '../../types';
 
-export default function ReassignModal({ transaction: tx, isOpen, onClose, onSuccess }) {
+interface Props {
+  transaction: Transaction;
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess?: (updated: Transaction) => void;
+}
+
+export default function ReassignModal({ transaction: tx, isOpen, onClose, onSuccess }: Props) {
   const { currentUser } = useAuth();
   const [search, setSearch]         = useState('');
-  const [users, setUsers]           = useState([]);
-  const [selected, setSelected]     = useState(null);
+  const [users, setUsers]           = useState<User[]>([]);
+  const [selected, setSelected]     = useState<User | null>(null);
   const [reason, setReason]         = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError]           = useState('');
@@ -21,7 +29,9 @@ export default function ReassignModal({ transaction: tx, isOpen, onClose, onSucc
 
   useEffect(() => {
     if (!isOpen) return;
-    const t = setTimeout(() => getBusinessUsers({ search }).then(u => setUsers(u.filter(u => u.id !== currentUser?.id))), 250);
+    const t = setTimeout(() => {
+      getBusinessUsers({ search }).then(u => setUsers(u.filter(u => u.id !== currentUser?.id)));
+    }, 250);
     return () => clearTimeout(t);
   }, [search, isOpen, currentUser]);
 
@@ -33,11 +43,9 @@ export default function ReassignModal({ transaction: tx, isOpen, onClose, onSucc
       const updated = await reassignTransaction(tx.id, { assignedToUserId: selected.id, reason }, currentUser);
       onSuccess?.(updated);
       onClose();
-    } catch (e) { setError(e.message); }
+    } catch (e: any) { setError(e.message); }
     finally { setSubmitting(false); }
   };
-
-  if (!tx) return null;
 
   return (
     <UiDialog isOpen={isOpen} onOpenChange={open => { if (!open) onClose(); }}>
@@ -54,8 +62,10 @@ export default function ReassignModal({ transaction: tx, isOpen, onClose, onSucc
           <label className="block text-sm font-medium text-gray-700 mb-1.5">Search Business Users</label>
           <div className="relative">
             <SearchLg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or business unit…"
-              className="w-full pl-9 pr-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <input value={search} onChange={e => setSearch(e.target.value)}
+              placeholder="Search by name or business unit…"
+              className="w-full pl-9 pr-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
           </div>
         </div>
 
@@ -66,7 +76,9 @@ export default function ReassignModal({ transaction: tx, isOpen, onClose, onSucc
             <div className="space-y-1">
               {users.map(u => (
                 <button key={u.id} onClick={() => setSelected(u)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-colors text-left ${selected?.id === u.id ? 'border-brand-500 bg-brand-50' : 'border-transparent hover:bg-gray-50'}`}>
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-colors text-left ${
+                    selected?.id === u.id ? 'border-brand-500 bg-brand-50' : 'border-transparent hover:bg-gray-50'
+                  }`}>
                   <Avatar name={u.name} />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-gray-900">{u.name}</p>
@@ -80,17 +92,20 @@ export default function ReassignModal({ transaction: tx, isOpen, onClose, onSucc
         </div>
 
         <div className="px-6 pt-3">
-          <label className="block text-sm font-medium text-gray-700 mb-1.5">Reason for reassignment <span className="text-red-500">*</span></label>
+          <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            Reason for reassignment <span className="text-red-500">*</span>
+          </label>
           <textarea value={reason} onChange={e => setReason(e.target.value)} rows={3}
             placeholder="Explain why this transaction needs to be reassigned…"
-            className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand-500"
+          />
         </div>
 
         {error && <p className="px-6 pt-1 text-sm text-red-600">{error}</p>}
 
         <div className="px-6 py-4 border-t border-gray-100 flex gap-3 mt-2">
           <UiButton onPress={onClose} variant="secondary" className="flex-1">Cancel</UiButton>
-          <UiButton onPress={handleReassign} variant="primary" disabled={!selected || !reason.trim() || submitting} className="flex-1">
+          <UiButton onPress={handleReassign} variant="primary" isDisabled={!selected || !reason.trim() || submitting} className="flex-1">
             <ArrowRight className="w-4 h-4" />
             {submitting ? 'Reassigning…' : 'Confirm Reassign'}
           </UiButton>

@@ -3,25 +3,29 @@ import { SearchLg, CheckCircle, Clock, UserPlus01, ArrowRight, GitBranch01, Mess
 import Header from '../Header';
 import { UiButton } from '../ui/controls';
 import { getAuditTrail } from '../../services/mockApi';
+import type { AuditEntry } from '../../types';
 
-const ACTION_ICON = {
+const ACTION_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   CREATED: CheckCircle, ALLOCATED: UserPlus01, IN_PROGRESS: Clock,
   RESOLVED: CheckCircle, SPLIT: GitBranch01, SPLIT_CREATED: GitBranch01,
   REASSIGNED: ArrowRight, COMMENT: MessageTextCircle01, COMMENT_ADDED: MessageTextCircle01,
 };
-const ACTION_COLOR = {
+const ACTION_COLOR: Record<string, string> = {
   CREATED: 'text-gray-400 bg-gray-50', ALLOCATED: 'text-brand-600 bg-brand-50',
   IN_PROGRESS: 'text-yellow-600 bg-yellow-50', RESOLVED: 'text-green-600 bg-green-50',
   SPLIT: 'text-indigo-600 bg-indigo-50', SPLIT_CREATED: 'text-indigo-400 bg-indigo-50',
   REASSIGNED: 'text-orange-600 bg-orange-50', COMMENT: 'text-gray-500 bg-gray-50', COMMENT_ADDED: 'text-gray-500 bg-gray-50',
 };
-const ACTION_DISPLAY = { CREATED: 'Created', ALLOCATED: 'Allocated', IN_PROGRESS: 'In Progress', RESOLVED: 'Resolved', SPLIT: 'Split', SPLIT_CREATED: 'Sub-tx Created', REASSIGNED: 'Reassigned', COMMENT: 'Comment', COMMENT_ADDED: 'Comment Added' };
+const ACTION_DISPLAY: Record<string, string> = {
+  CREATED: 'Created', ALLOCATED: 'Allocated', IN_PROGRESS: 'In Progress', RESOLVED: 'Resolved',
+  SPLIT: 'Split', SPLIT_CREATED: 'Sub-tx Created', REASSIGNED: 'Reassigned',
+  COMMENT: 'Comment', COMMENT_ADDED: 'Comment Added',
+};
 const ALL_ACTIONS = Object.keys(ACTION_DISPLAY);
-
 const LIMIT = 15;
 
 export default function AuditTrail() {
-  const [entries, setEntries]     = useState([]);
+  const [entries, setEntries]     = useState<AuditEntry[]>([]);
   const [total, setTotal]         = useState(0);
   const [page, setPage]           = useState(1);
   const [search, setSearch]       = useState('');
@@ -29,7 +33,7 @@ export default function AuditTrail() {
   const [dateFrom, setDateFrom]   = useState('');
   const [dateTo, setDateTo]       = useState('');
   const [loading, setLoading]     = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [refreshKey]              = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -54,18 +58,27 @@ export default function AuditTrail() {
           <div className="px-6 py-4 border-b border-gray-200 flex items-center gap-3 flex-wrap">
             <div className="relative flex-1 min-w-48">
               <SearchLg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by transaction, user, or details…"
-                className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <input value={search} onChange={e => setSearch(e.target.value)}
+                placeholder="Search by transaction, user, or details…"
+                className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
             </div>
-            <select value={action} onChange={e => setAction(e.target.value)} className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 min-w-36">
+            <select value={action} onChange={e => setAction(e.target.value)}
+              className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 min-w-36">
               <option value="">All Actions</option>
               {ALL_ACTIONS.map(a => <option key={a} value={a}>{ACTION_DISPLAY[a]}</option>)}
             </select>
-            <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
+              className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
             <span className="text-sm text-gray-400">→</span>
-            <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
+              className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
             {(search || action || dateFrom || dateTo) && (
-              <UiButton onPress={() => { setSearch(''); setAction(''); setDateFrom(''); setDateTo(''); }} variant="ghost" className="text-sm text-gray-500 border-0">Clear filters</UiButton>
+              <UiButton onPress={() => { setSearch(''); setAction(''); setDateFrom(''); setDateTo(''); }} variant="ghost" className="text-sm text-gray-500 border-0">
+                Clear filters
+              </UiButton>
             )}
             <span className="ml-auto text-sm font-medium text-gray-500">{total} entries</span>
           </div>
@@ -93,19 +106,19 @@ export default function AuditTrail() {
                     </td>
                   </tr>
                 ) : entries.map((e, i) => {
-                  const Icon  = ACTION_ICON[e.action] || CheckCircle;
-                  const color = ACTION_COLOR[e.action] || 'text-gray-400 bg-gray-50';
+                  const Icon  = ACTION_ICON[e.action] ?? CheckCircle;
+                  const color = ACTION_COLOR[e.action] ?? 'text-gray-400 bg-gray-50';
                   return (
-                    <tr key={e.id || i} className="hover:bg-gray-50 transition-colors">
+                    <tr key={e.id ?? i} className="hover:bg-gray-50 transition-colors">
                       <td className="px-4 py-3.5">
                         <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${color}`}>
                           <Icon className="w-3.5 h-3.5" />
-                          {ACTION_DISPLAY[e.action] || e.action}
+                          {ACTION_DISPLAY[e.action] ?? e.action}
                         </span>
                       </td>
                       <td className="px-4 py-3.5">
-                        <p className="font-semibold text-brand-700 text-xs">{e.taskId}</p>
-                        <p className="text-xs text-gray-400 mt-0.5">{e.transactionId} · {e.transactionType}</p>
+                        <p className="font-semibold text-brand-700 text-xs">{(e as any).taskId}</p>
+                        <p className="text-xs text-gray-400 mt-0.5">{(e as any).transactionId} · {(e as any).transactionType}</p>
                       </td>
                       <td className="px-4 py-3.5">
                         <p className="text-sm font-medium text-gray-800">{e.userName}</p>
@@ -116,7 +129,7 @@ export default function AuditTrail() {
                         <p className="text-xs text-gray-400">{new Date(e.timestamp).toLocaleTimeString()}</p>
                       </td>
                       <td className="px-4 py-3.5 max-w-xs">
-                        <p className="text-sm text-gray-600 truncate" title={e.details}>{e.details || '—'}</p>
+                        <p className="text-sm text-gray-600 truncate" title={e.details}>{e.details ?? '—'}</p>
                       </td>
                     </tr>
                   );
@@ -127,9 +140,14 @@ export default function AuditTrail() {
 
           {/* Pagination */}
           <div className="px-6 py-3.5 border-t border-gray-200 flex items-center justify-between">
-            <p className="text-sm text-gray-600">Page <span className="font-medium">{page}</span> of <span className="font-medium">{totalPages}</span> · <span className="font-medium">{total}</span> total entries</p>
+            <p className="text-sm text-gray-600">
+              Page <span className="font-medium">{page}</span> of <span className="font-medium">{totalPages}</span>{' '}
+              · <span className="font-medium">{total}</span> total entries
+            </p>
             <div className="flex items-center gap-2">
-              <UiButton disabled={page === 1} onPress={() => setPage(p => p - 1)} className="px-3.5 py-2 text-sm text-gray-600 disabled:opacity-40">Previous</UiButton>
+              <UiButton isDisabled={page === 1} onPress={() => setPage(p => p - 1)} className="px-3.5 py-2 text-sm text-gray-600 disabled:opacity-40">
+                Previous
+              </UiButton>
               <div className="flex gap-1">
                 {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
                   const p = Math.max(1, Math.min(totalPages - 4, page - 2)) + i;
@@ -141,7 +159,9 @@ export default function AuditTrail() {
                   );
                 })}
               </div>
-              <UiButton disabled={page === totalPages} onPress={() => setPage(p => p + 1)} className="px-3.5 py-2 text-sm text-gray-600 disabled:opacity-40">Next</UiButton>
+              <UiButton isDisabled={page === totalPages} onPress={() => setPage(p => p + 1)} className="px-3.5 py-2 text-sm text-gray-600 disabled:opacity-40">
+                Next
+              </UiButton>
             </div>
           </div>
         </div>
