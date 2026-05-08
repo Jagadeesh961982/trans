@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { XClose } from '@untitledui/icons';
+import { HighradiusButton } from '../ui/HighradiusButton';
+import { HighradiusDialog } from '../ui/HighradiusDialog';
 import { reopenTransaction } from '../../services/mockApi';
 import { useAuth } from '../../context/AuthContext';
 import type { Transaction } from '../../types';
@@ -26,17 +28,14 @@ export default function ReopenModal({ transaction: tx, isOpen, onClose, onSucces
     finally { setSubmitting(false); }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40"
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="bg-white rounded-xl shadow-2xl w-[420px] p-6" style={{ fontFamily: "'DM Sans', sans-serif" }}>
+    <HighradiusDialog isOpen={isOpen} onOpenChange={open => { if (!open) onClose(); }} width="max-w-[420px]">
+      <div className="p-6" style={{ fontFamily: "'DM Sans', sans-serif" }}>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-[16px] font-semibold text-[#1a1d23]">Reopen transaction?</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 cursor-pointer">
+          <HighradiusButton onPress={onClose} variant="ghost" className="p-1 border-0 text-gray-400 hover:text-gray-600">
             <XClose className="w-5 h-5" />
-          </button>
+          </HighradiusButton>
         </div>
 
         <p className="text-[13px] text-[#4b5563] leading-relaxed mb-5">
@@ -46,16 +45,12 @@ export default function ReopenModal({ transaction: tx, isOpen, onClose, onSucces
         {error && <p className="text-[12px] text-red-600 mb-3">{error}</p>}
 
         <div className="flex gap-3">
-          <button onClick={onClose}
-            className="flex-1 h-9 border border-[#d1d5db] rounded-lg text-[13px] font-medium text-[#374151] hover:bg-[#f9fafb] cursor-pointer">
-            Cancel
-          </button>
-          <button onClick={handleReopen} disabled={submitting}
-            className="flex-1 h-9 bg-[#2563eb] text-white rounded-lg text-[13px] font-medium hover:bg-[#1d4ed8] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+          <HighradiusButton onPress={onClose} variant="secondary" className="flex-1 h-9">Cancel</HighradiusButton>
+          <HighradiusButton onPress={handleReopen} isDisabled={submitting} variant="primary" className="flex-1 h-9">
             {submitting ? 'Reopening…' : 'Reopen'}
-          </button>
+          </HighradiusButton>
         </div>
       </div>
-    </div>
+    </HighradiusDialog>
   );
 }

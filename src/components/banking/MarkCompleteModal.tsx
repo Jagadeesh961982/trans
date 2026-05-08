@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { XClose } from '@untitledui/icons';
+import { HighradiusButton } from '../ui/HighradiusButton';
+import { HighradiusDialog } from '../ui/HighradiusDialog';
 import { markCompleted } from '../../services/mockApi';
 import { useAuth } from '../../context/AuthContext';
 import type { Transaction } from '../../types';
@@ -32,18 +34,15 @@ export default function MarkCompleteModal({ transaction: tx, isOpen, onClose, on
 
   const handleClose = () => { setReason(''); setError(''); onClose(); };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40"
-      onClick={e => { if (e.target === e.currentTarget) handleClose(); }}>
-      <div className="bg-white rounded-xl shadow-2xl w-[440px] p-6" style={{ fontFamily: "'DM Sans', sans-serif" }}>
+    <HighradiusDialog isOpen={isOpen} onOpenChange={open => { if (!open) handleClose(); }} width="max-w-[440px]">
+      <div className="p-6" style={{ fontFamily: "'DM Sans', sans-serif" }}>
         {/* Header */}
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-[16px] font-semibold text-[#1a1d23]">Mark transaction as complete?</h2>
-          <button onClick={handleClose} className="text-gray-400 hover:text-gray-600 cursor-pointer">
+          <HighradiusButton onPress={handleClose} variant="ghost" className="p-1 border-0 text-gray-400 hover:text-gray-600">
             <XClose className="w-5 h-5" />
-          </button>
+          </HighradiusButton>
         </div>
 
         {/* Reason selection */}
@@ -54,9 +53,7 @@ export default function MarkCompleteModal({ transaction: tx, isOpen, onClose, on
           {REASONS.map(r => (
             <label key={r}
               className={`flex items-center gap-3 px-4 py-3 rounded-lg border cursor-pointer transition-colors ${
-                reason === r
-                  ? 'border-[#2563eb] bg-[#eff6ff]'
-                  : 'border-[#e3e6ea] hover:bg-[#f9fafb]'
+                reason === r ? 'border-[#2563eb] bg-[#eff6ff]' : 'border-[#e3e6ea] hover:bg-[#f9fafb]'
               }`}
             >
               <input type="radio" name="reason" value={r} checked={reason === r}
@@ -70,16 +67,12 @@ export default function MarkCompleteModal({ transaction: tx, isOpen, onClose, on
 
         {/* Footer */}
         <div className="flex gap-3">
-          <button onClick={handleClose}
-            className="flex-1 h-9 border border-[#d1d5db] rounded-lg text-[13px] font-medium text-[#374151] hover:bg-[#f9fafb] cursor-pointer">
-            Cancel
-          </button>
-          <button onClick={handleSubmit} disabled={!reason || submitting}
-            className="flex-1 h-9 bg-[#2563eb] text-white rounded-lg text-[13px] font-medium hover:bg-[#1d4ed8] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+          <HighradiusButton onPress={handleClose} variant="secondary" className="flex-1 h-9">Cancel</HighradiusButton>
+          <HighradiusButton onPress={handleSubmit} isDisabled={!reason || submitting} variant="primary" className="flex-1 h-9">
             {submitting ? 'Saving…' : 'Mark completed'}
-          </button>
+          </HighradiusButton>
         </div>
       </div>
-    </div>
+    </HighradiusDialog>
   );
 }

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import UiTable from '../components/UiTable';
 import TransactionDetail from '../components/TransactionDetail';
-import CriteriaSearch from '../components/CriteriaSearch';
+import CriteriaSearch, { type SavedSearch } from '../components/CriteriaSearch';
 import AssignModal from '../components/banking/AssignModal';
 import { getTransactions as getTransactionsApi } from '../services/api';
 import { getTransactions as getTransactionsMock } from '../services/mockApi';
@@ -90,14 +90,28 @@ const BU_OPTIONS     = ['BU-1', 'BU-2', 'BU-3', 'BU-4', 'BU-5', 'BU-6', 'BU-7', 
 export default function TransactionsPage() {
   const { currentUser }  = useAuth();
   const location         = useLocation();
+  const [searchParams]   = useSearchParams();
   const { tabs, columnConfigs, loading: configLoading } = useDslConfig();
 
   const role = currentUser?.role ?? 'admin';
 
-  // ── Tab / pagination state ──────────────────────────────────────────────────
-  const [activeTab,  setActiveTab]  = useState('');
-  const [page,       setPage]       = useState(1);
-  const [pageSize,   setPageSize]   = useState(20);
+  // ── Tab state — driven by URL ?type= param ──────────────────────────────────
+  const [activeTab, setActiveTab] = useState('');
+
+  const typeFromUrl = searchParams.get('type') ?? '';
+
+  useEffect(() => {
+    if (!tabs.length) return;
+    if (typeFromUrl && tabs.find(t => t.id === typeFromUrl)) {
+      setActiveTab(typeFromUrl);
+    } else if (!activeTab || !tabs.find(t => t.id === activeTab)) {
+      setActiveTab(tabs[0].id);
+    }
+  }, [tabs, typeFromUrl]);
+
+  // ── Pagination state ────────────────────────────────────────────────────────
+  const [page,     setPage]     = useState(1);
+  const [pageSize, setPageSize] = useState(20);
 
   // ── Sort ────────────────────────────────────────────────────────────────────
   const [sortKey, setSortKey] = useState('date');
@@ -108,26 +122,28 @@ export default function TransactionsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [ageingFilter, setAgeingFilter] = useState('');
   const [buFilter,     setBuFilter]     = useState('');
-  const [advFilters,   setAdvFilters]   = useState<FilterCriterion[]>([]);
   const [refreshKey,   setRefreshKey]   = useState(0);
 
-  // ── Selection state (lifted from UiTable) ───────────────────────────────────
+  // ── Saved criterion search (one at a time) ──────────────────────────────────
+  const [savedSearch, setSavedSearch]           = useState<SavedSearch | null>(null);
+  const [searchDropdownOpen, setSearchDropdownOpen] = useState(false);
+
+  // ── Selection state ─────────────────────────────────────────────────────────
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  // ── Detail panel — index-based for Previous/Next navigation ─────────────────
+  // ── Detail panel ─────────────────────────────────────────────────────────────
   const [selectedTxIndex, setSelectedTxIndex] = useState<number | null>(null);
 
   // ── Bulk assign modal ────────────────────────────────────────────────────────
   const [showBulkAssign, setShowBulkAssign] = useState(false);
 
-  // ── Title dropdown ──────────────────────────────────────────────────────────
-  const [titleDropdownOpen, setTitleDropdownOpen] = useState(false);
-
   useEffect(() => {
-    if (tabs.length && !activeTab) setActiveTab(tabs[0].id);
-  }, [tabs]);
+    setPage(1);
+    setSavedSearch(null);
+    setSelectedIds(new Set());
+    setSelectedTxIndex(null);
+  }, [activeTab, location.pathname]);
 
-  useEffect(() => { setPage(1); setAdvFilters([]); setSelectedIds(new Set()); setSelectedTxIndex(null); }, [activeTab, location.pathname]);
   useEffect(() => { setPage(1); }, [search, statusFilter, ageingFilter, buFilter]);
 
   const activeTabObj    = tabs.find(t => t.id === activeTab);
@@ -146,8 +162,9 @@ export default function TransactionsPage() {
     const quick: FilterCriterion[] = [];
     if (statusFilter) quick.push({ fieldId: 'transactionStatusFromSystem', fieldLabel: 'Status', operator: 'EQ', operatorLabel: '=', value: statusFilter, displayValue: statusFilter });
     if (buFilter)     quick.push({ fieldId: 'businessUnit', fieldLabel: 'Business Unit', operator: 'EQ', operatorLabel: '=', value: buFilter, displayValue: buFilter });
-    return [...quick, ...advFilters];
-  }, [statusFilter, buFilter, advFilters]);
+    if (savedSearch)  quick.push(savedSearch.criterion);
+    return quick;
+  }, [statusFilter, buFilter, savedSearch]);
 
   // ── React Query data fetch ──────────────────────────────────────────────────
   const tabType = activeTabObj?.type ?? '';
@@ -205,9 +222,9 @@ export default function TransactionsPage() {
     });
   };
 
-  const bulkActions = role === 'business' ? BUSINESS_BULK_ACTIONS : BANKING_BULK_ACTIONS;
-  const pageTitle   = getPageTitle(role, activeTabObj);
-  const breadcrumb  = getBreadcrumbSub(activeTabObj);
+  const bulkActions  = role === 'business' ? BUSINESS_BULK_ACTIONS : BANKING_BULK_ACTIONS;
+  const pageTitle    = getPageTitle(role, activeTabObj);
+  const breadcrumb   = getBreadcrumbSub(activeTabObj);
   const hasSelection = selectedIds.size > 0;
 
   return (
@@ -219,26 +236,61 @@ export default function TransactionsPage() {
           {ROLE_BREADCRUMB[role]}{breadcrumb ? <> / <span className="text-[#6b7280]">{breadcrumb}</span></> : null}
         </p>
 
+        {/* Title + saved-search dropdown */}
         <div className="relative inline-flex items-center gap-1.5 mb-3">
-          <h1 className="text-[20px] font-bold text-[#1a1d23] leading-tight">{pageTitle}</h1>
-          {tabs.length > 1 && (
-            <button onClick={() => setTitleDropdownOpen(o => !o)}
-              className="w-5 h-5 flex items-center justify-center text-[#6b7280] hover:text-[#374151] cursor-pointer">
-              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-          )}
-          {titleDropdownOpen && tabs.length > 1 && (
+          <h1 className="text-[20px] font-bold text-[#1a1d23] leading-tight">
+            {pageTitle}
+            {savedSearch && (
+              <span className="ml-2 text-[14px] font-normal text-[#6b7280]">
+                › {savedSearch.name}
+              </span>
+            )}
+          </h1>
+
+          {/* Chevron — opens saved-search dropdown */}
+          <button
+            onClick={() => setSearchDropdownOpen(o => !o)}
+            className="w-5 h-5 flex items-center justify-center text-[#6b7280] hover:text-[#374151] cursor-pointer"
+          >
+            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          {searchDropdownOpen && (
             <>
-              <div className="fixed inset-0 z-20" onClick={() => setTitleDropdownOpen(false)} />
-              <div className="absolute top-full left-0 z-30 mt-1 w-56 bg-white rounded-lg shadow-lg ring-1 ring-[#e3e6ea] py-1 text-sm">
-                {tabs.map(t => (
-                  <button key={t.id} onClick={() => { setActiveTab(t.id); setSortKey('date'); setSortDir('desc'); setTitleDropdownOpen(false); }}
-                    className={`w-full text-left px-4 py-2 text-[13px] hover:bg-[#f9fafb] transition-colors cursor-pointer ${t.id === activeTab ? 'font-semibold text-[#2563eb]' : 'text-[#1a1d23]'}`}>
-                    {getPageTitle(role, t)}
-                  </button>
-                ))}
+              <div className="fixed inset-0 z-20" onClick={() => setSearchDropdownOpen(false)} />
+              <div className="absolute top-full left-0 z-30 mt-1 w-64 bg-white rounded-lg shadow-lg ring-1 ring-[#e3e6ea] py-1 text-sm">
+                {savedSearch ? (
+                  <>
+                    <div className="px-4 py-2 border-b border-[#f3f4f6]">
+                      <p className="text-[11px] font-semibold text-[#9ca3af] uppercase tracking-wide mb-1">Saved Search</p>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[13px] font-medium text-[#1a1d23] truncate">{savedSearch.name}</span>
+                        <button
+                          onClick={() => { setSavedSearch(null); setSearchDropdownOpen(false); }}
+                          className="ml-2 text-[11px] text-red-400 hover:text-red-600 font-medium cursor-pointer flex-shrink-0"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                      <p className="text-[11px] text-[#9ca3af] mt-0.5">
+                        {savedSearch.criterion.fieldLabel} {savedSearch.criterion.operatorLabel} {savedSearch.criterion.displayValue}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setSearchDropdownOpen(false)}
+                      className="w-full text-left px-4 py-2 text-[13px] text-[#6b7280] hover:bg-[#f9fafb]"
+                    >
+                      Close
+                    </button>
+                  </>
+                ) : (
+                  <div className="px-4 py-3 text-[13px] text-[#9ca3af] text-center">
+                    No saved searches yet.<br />
+                    <span className="text-[12px]">Use the + button to create one.</span>
+                  </div>
+                )}
               </div>
             </>
           )}
@@ -274,6 +326,7 @@ export default function TransactionsPage() {
           </div>
         ) : (
           <div className="flex items-center gap-2 px-5 py-[10px]">
+            {/* Global search */}
             <div className="relative flex items-center h-8 w-[180px] border border-[#e3e6ea] rounded-[6px] bg-white px-2.5 gap-1.5">
               <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="#9ca3af" strokeWidth="2.5" className="flex-shrink-0">
                 <circle cx="11" cy="11" r="8" /><path strokeLinecap="round" d="M21 21l-4.35-4.35" />
@@ -281,10 +334,33 @@ export default function TransactionsPage() {
               <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search"
                 className="flex-1 text-[12.5px] text-[#1a1d23] placeholder:text-[#9ca3af] bg-transparent outline-none" />
             </div>
+
             <FilterDropdown label="Status"        options={STATUS_OPTIONS} value={statusFilter} onChange={setStatusFilter} />
             <FilterDropdown label="Ageing"         options={AGEING_OPTIONS} value={ageingFilter} onChange={setAgeingFilter} />
             <FilterDropdown label="Business Unit" options={BU_OPTIONS}     value={buFilter}     onChange={setBuFilter} />
-            <CriteriaSearch columns={enrichedCols} filters={advFilters} onFiltersChange={setAdvFilters} triggerLabel="+" />
+
+            {/* Saved search badge */}
+            {savedSearch && (
+              <span className="inline-flex items-center gap-1.5 h-8 pl-2.5 pr-1.5 border border-brand-200 bg-brand-50 rounded-[6px] text-[12px] font-medium text-brand-700">
+                {savedSearch.name}
+                <button
+                  onClick={() => setSavedSearch(null)}
+                  className="flex items-center justify-center w-4 h-4 rounded-full hover:bg-brand-200 text-brand-500 cursor-pointer"
+                >
+                  ×
+                </button>
+              </span>
+            )}
+
+            {/* Single-criterion search builder */}
+            <CriteriaSearch
+              columns={enrichedCols}
+              savedSearch={savedSearch}
+              onSave={s => { setSavedSearch(s); setPage(1); }}
+              onClear={() => setSavedSearch(null)}
+              triggerLabel="+"
+            />
+
             <div className="ml-auto flex items-center gap-1.5">
               <IconBtn title="Sort">
                 <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -339,14 +415,15 @@ export default function TransactionsPage() {
 
       {/* ── Bulk assign modal ── */}
       {showBulkAssign && (() => {
-        const firstSelected = sortedRows.find(r => selectedIds.has(r.taskId));
-        if (!firstSelected) return null;
+        const selectedTxns = sortedRows.filter(r => selectedIds.has(r.taskId));
+        if (!selectedTxns.length) return null;
         return (
           <AssignModal
-            transaction={firstSelected}
+            transaction={selectedTxns[0]}
+            transactions={selectedTxns}
             isOpen={showBulkAssign}
             onClose={() => setShowBulkAssign(false)}
-            onSuccess={() => { setShowBulkAssign(false); setRefreshKey(k => k + 1); }}
+            onSuccess={() => { setShowBulkAssign(false); setSelectedIds(new Set()); setRefreshKey(k => k + 1); }}
           />
         );
       })()}

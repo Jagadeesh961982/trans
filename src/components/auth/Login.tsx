@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Shield01, Eye, EyeOff, AlertCircle } from '@untitledui/icons';
-import { UiButton, UiTextField } from '../ui/controls';
+import { HighradiusButton } from '../ui/HighradiusButton';
+import { HighradiusInput } from '../ui/HighradiusInput';
 
 const DEMO = [
   { role: 'Admin',         email: 'admin@aviva.com',    password: 'admin123', cls: 'border-purple-200 bg-purple-50 text-purple-700' },
@@ -51,27 +52,38 @@ export default function Login() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <UiTextField label="Email address" type="email" value={email} onChange={setEmail} isRequired placeholder="you@aviva.com" />
+            <HighradiusInput
+              label="Email address"
+              type="email"
+              value={email}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
+              isRequired
+              placeholder="you@aviva.com"
+            />
 
             <div className="relative">
-              <UiTextField
+              <HighradiusInput
                 label="Password"
                 type={showPwd ? 'text' : 'password'}
                 value={password}
-                onChange={setPassword}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
                 isRequired
                 placeholder="••••••••"
                 inputClassName="pr-10"
               />
-              <button type="button" onClick={() => setShowPwd(v => !v)}
-                className="absolute right-3 bottom-2.5 text-gray-400 hover:text-gray-600">
+              <HighradiusButton
+                type="button"
+                onPress={() => setShowPwd(v => !v)}
+                variant="ghost"
+                className="absolute right-3 bottom-2.5 p-0 border-0 text-gray-400 hover:text-gray-600"
+              >
                 {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
+              </HighradiusButton>
             </div>
 
-            <UiButton type="submit" variant="primary" isDisabled={loading} className="w-full justify-center py-2.5 mt-1">
+            <HighradiusButton type="submit" variant="primary" isDisabled={loading} className="w-full justify-center py-2.5 mt-1">
               {loading ? 'Signing in…' : 'Sign in'}
-            </UiButton>
+            </HighradiusButton>
           </form>
 
           {/* Demo creds */}
@@ -79,12 +91,16 @@ export default function Login() {
             <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-3">Demo credentials — click to fill</p>
             <div className="space-y-2">
               {DEMO.map(d => (
-                <button key={d.role} type="button"
-                  onClick={() => { setEmail(d.email); setPassword(d.password); setError(''); }}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border text-sm font-medium transition-opacity hover:opacity-80 ${d.cls}`}>
+                <HighradiusButton
+                  key={d.role}
+                  type="button"
+                  onPress={() => { setEmail(d.email); setPassword(d.password); setError(''); }}
+                  variant="ghost"
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border text-sm font-medium transition-opacity hover:opacity-80 ${d.cls}`}
+                >
                   <span>{d.role}</span>
                   <span className="font-mono text-xs opacity-70">{d.email}</span>
-                </button>
+                </HighradiusButton>
               ))}
             </div>
           </div>

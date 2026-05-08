@@ -4,11 +4,21 @@ import { Checkbox as UntitledCheckbox } from '@/components/untitleduicomponents/
 export interface HighradiusCheckboxProps {
   checked?: boolean | 'indeterminate';
   onCheckedChange?: (checked: boolean) => void;
-  onClick?: (e: React.MouseEvent) => void;
   'aria-label'?: string;
-  [key: string]: any;
+  className?: string;
 }
 
-export const HighradiusCheckbox: React.FC<HighradiusCheckboxProps> = (props) => {
-  return <UntitledCheckbox {...props} />;
+export const HighradiusCheckbox: React.FC<HighradiusCheckboxProps> = ({
+  checked,
+  onCheckedChange,
+  ...rest
+}) => {
+  return (
+    <UntitledCheckbox
+      isSelected={checked === true}
+      isIndeterminate={checked === 'indeterminate'}
+      onChange={onCheckedChange}
+      {...rest}
+    />
+  );
 };
