@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { XClose } from '@untitledui/icons';
-import { HighradiusButton } from '../ui/HighradiusButton';
-import { HighradiusDialog } from '../ui/HighradiusDialog';
+import { XClose } from '../ui/Icons';
+import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
 import { markCompleted } from '../../services/mockApi';
 import { useAuth } from '../../context/AuthContext';
 import type { Transaction } from '../../types';
@@ -35,14 +35,14 @@ export default function MarkCompleteModal({ transaction: tx, isOpen, onClose, on
   const handleClose = () => { setReason(''); setError(''); onClose(); };
 
   return (
-    <HighradiusDialog isOpen={isOpen} onOpenChange={open => { if (!open) handleClose(); }} width="max-w-[440px]">
+    <Dialog isOpen={isOpen} onOpenChange={open => { if (!open) handleClose(); }} width="max-w-[440px]">
       <div className="p-6" style={{ fontFamily: "'DM Sans', sans-serif" }}>
         {/* Header */}
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-[16px] font-semibold text-[#1a1d23]">Mark transaction as complete?</h2>
-          <HighradiusButton onPress={handleClose} variant="ghost" className="p-1 border-0 text-gray-400 hover:text-gray-600">
+          <Button onPress={handleClose} variant="ghost" className="p-1 border-0 text-gray-400 hover:text-gray-600">
             <XClose className="w-5 h-5" />
-          </HighradiusButton>
+          </Button>
         </div>
 
         {/* Reason selection */}
@@ -67,12 +67,12 @@ export default function MarkCompleteModal({ transaction: tx, isOpen, onClose, on
 
         {/* Footer */}
         <div className="flex gap-3">
-          <HighradiusButton onPress={handleClose} variant="secondary" className="flex-1 h-9">Cancel</HighradiusButton>
-          <HighradiusButton onPress={handleSubmit} isDisabled={!reason || submitting} variant="primary" className="flex-1 h-9">
+          <Button onPress={handleClose} variant="secondary" className="flex-1 h-9">Cancel</Button>
+          <Button onPress={handleSubmit} isDisabled={!reason || submitting} variant="primary" className="flex-1 h-9">
             {submitting ? 'Saving…' : 'Mark completed'}
-          </HighradiusButton>
+          </Button>
         </div>
       </div>
-    </HighradiusDialog>
+    </Dialog>
   );
 }

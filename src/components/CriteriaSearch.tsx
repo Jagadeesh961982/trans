@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { XClose } from '@untitledui/icons';
-import { HighradiusButton } from './ui/HighradiusButton';
-import { HighradiusInput } from './ui/HighradiusInput';
-import { HighradiusSelect } from './ui/HighradiusSelect';
+import { XClose } from './ui/Icons';
+import { Button } from './ui/Button';
+import { Input } from './ui/Input';
+import { Select } from './ui/Select';
 import type { DslColumn, FilterCriterion } from '../types';
 
 export interface SavedSearch {
@@ -132,7 +132,7 @@ export default function CriteriaSearch({ columns = [], savedSearch, onSave, onCl
               {/* Name */}
               <div className="space-y-1">
                 <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">Search name</label>
-                <HighradiusInput
+                <Input
                   type="text"
                   value={name}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
@@ -143,7 +143,7 @@ export default function CriteriaSearch({ columns = [], savedSearch, onSave, onCl
               {/* Field */}
               <div className="space-y-1">
                 <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">Field</label>
-                <HighradiusSelect
+                <Select
                   value={fieldId}
                   onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
                     setFieldId(e.target.value);
@@ -154,20 +154,20 @@ export default function CriteriaSearch({ columns = [], savedSearch, onSave, onCl
                   {columns.map(col => (
                     <option key={col.fieldId} value={col.fieldId}>{col.label}</option>
                   ))}
-                </HighradiusSelect>
+                </Select>
               </div>
 
               {/* Operator */}
               <div className="space-y-1">
                 <label className="text-xs font-medium text-gray-500 uppercase tracking-wide">Operator</label>
-                <HighradiusSelect
+                <Select
                   value={operator}
                   onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setOperator(e.target.value)}
                 >
                   {ALL_OPERATORS.map(op => (
                     <option key={op.id} value={op.id}>{op.label}</option>
                   ))}
-                </HighradiusSelect>
+                </Select>
               </div>
 
               {/* Value — type-aware */}
@@ -181,7 +181,7 @@ export default function CriteriaSearch({ columns = [], savedSearch, onSave, onCl
                     className="w-full h-9 px-3 border border-[#d1d5db] rounded-lg text-[12.5px] text-[#1a1d23] focus:outline-none focus:ring-1 focus:ring-brand-400 bg-white cursor-pointer"
                   />
                 ) : (
-                  <HighradiusInput
+                  <Input
                     type={inputType}
                     value={value}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setValue(e.target.value)}
@@ -197,21 +197,21 @@ export default function CriteriaSearch({ columns = [], savedSearch, onSave, onCl
             {/* Footer */}
             <div className="px-4 py-3 border-t border-gray-100 flex items-center justify-between gap-2">
               {savedSearch ? (
-                <HighradiusButton onPress={handleClear} variant="ghost"
+                <Button onPress={handleClear} variant="ghost"
                   className="px-3 py-1.5 text-sm text-red-500 hover:text-red-700 font-medium border-0">
                   Remove
-                </HighradiusButton>
+                </Button>
               ) : (
                 <div />
               )}
               <div className="flex items-center gap-2">
-                <HighradiusButton onPress={() => setOpen(false)} variant="ghost"
+                <Button onPress={() => setOpen(false)} variant="ghost"
                   className="px-3 py-1.5 text-sm text-gray-500 hover:text-gray-700 font-medium border-0">
                   Cancel
-                </HighradiusButton>
-                <HighradiusButton onPress={handleApply} variant="primary" className="px-4 py-1.5 text-sm">
+                </Button>
+                <Button onPress={handleApply} variant="primary" className="px-4 py-1.5 text-sm">
                   Apply
-                </HighradiusButton>
+                </Button>
               </div>
             </div>
           </div>

@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { XClose, CheckCircle } from '@untitledui/icons';
-import { HighradiusButton } from '../ui/HighradiusButton';
-import { HighradiusInput } from '../ui/HighradiusInput';
-import { HighradiusTextarea } from '../ui/HighradiusTextarea';
-import { HighradiusSelect } from '../ui/HighradiusSelect';
-import { HighradiusDialog } from '../ui/HighradiusDialog';
+import { XClose, CheckCircle } from '../ui/Icons';
+import { Button } from '../ui/Button';
+import { Input } from '../ui/Input';
+import { Textarea } from '../ui/Textarea';
+import { Select } from '../ui/Select';
+import { Dialog } from '../ui/Dialog';
 import { submitInvestigation, startInvestigation } from '../../services/mockApi';
 import { useAuth } from '../../context/AuthContext';
 import type { Transaction } from '../../types';
@@ -95,7 +95,7 @@ export default function InvestigationModal({ transaction: tx, isOpen, onClose, o
   const totalAmt = (tx?.totalAmount ?? tx?.amount ?? 0) as number;
 
   return (
-    <HighradiusDialog isOpen={isOpen} onOpenChange={open => { if (!open) onClose(); }}>
+    <Dialog isOpen={isOpen} onOpenChange={open => { if (!open) onClose(); }}>
       <div className="flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-gray-100">
@@ -103,7 +103,7 @@ export default function InvestigationModal({ transaction: tx, isOpen, onClose, o
             <h2 className="text-lg font-semibold text-gray-900">Submit Investigation</h2>
             <p className="text-sm text-gray-500 mt-0.5">{tx.taskId} · {String(tx.narrative ?? tx.description ?? '')}</p>
           </div>
-          <HighradiusButton onPress={onClose} variant="ghost" className="p-2 border-0"><XClose className="w-5 h-5" /></HighradiusButton>
+          <Button onPress={onClose} variant="ghost" className="p-2 border-0"><XClose className="w-5 h-5" /></Button>
         </div>
 
         {/* Summary banner */}
@@ -128,7 +128,7 @@ export default function InvestigationModal({ transaction: tx, isOpen, onClose, o
 
           {/* ── Bank & Partial fields ── */}
           {needsAllocation && (<>
-            <HighradiusTextarea
+            <Textarea
               label={`${isPartial ? 'Allocation Details / Matching Reference' : 'Allocation Details'} *`}
               value={form.allocationDetails}
               onChange={e => set('allocationDetails', e.target.value)}
@@ -137,19 +137,19 @@ export default function InvestigationModal({ transaction: tx, isOpen, onClose, o
             />
 
             <div className="flex gap-3">
-              <HighradiusSelect
+              <Select
                 label="Currency"
                 value={form.allocationCurrency}
                 onChange={(e: React.ChangeEvent<HTMLSelectElement>) => set('allocationCurrency', e.target.value)}
                 className="w-32"
               >
                 {CURRENCIES.map(c => <option key={c}>{c}</option>)}
-              </HighradiusSelect>
+              </Select>
               <div className="flex-1">
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">
                   Allocation Amount <span className="text-red-500">*</span>
                 </label>
-                <HighradiusInput
+                <Input
                   type="number"
                   min="0"
                   step="0.01"
@@ -161,13 +161,13 @@ export default function InvestigationModal({ transaction: tx, isOpen, onClose, o
             </div>
 
             {isBank && (<>
-              <HighradiusInput
+              <Input
                 label="Payer Name"
                 value={form.payerName}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('payerName', e.target.value)}
                 placeholder="Confirm or update payer name…"
               />
-              <HighradiusTextarea
+              <Textarea
                 label="Additional Information from Other Sources"
                 value={form.otherInfo}
                 onChange={e => set('otherInfo', e.target.value)}
@@ -176,19 +176,19 @@ export default function InvestigationModal({ transaction: tx, isOpen, onClose, o
               />
             </>)}
 
-            <HighradiusSelect
+            <Select
               label="Return to Source"
               value={form.returnToSource}
               onChange={(e: React.ChangeEvent<HTMLSelectElement>) => set('returnToSource', e.target.value)}
             >
               <option>No</option>
               <option>Yes</option>
-            </HighradiusSelect>
+            </Select>
           </>)}
 
           {/* ── Cashbook & CC/SUP fields ── */}
           {(isCashbook || isCcSup) && (<>
-            <HighradiusInput
+            <Input
               label="Policy / Claim / Invoice No. / Ledger Allocation Reference"
               value={form.ledgerRef}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('ledgerRef', e.target.value)}
@@ -196,14 +196,14 @@ export default function InvestigationModal({ transaction: tx, isOpen, onClose, o
             />
 
             <div className="flex gap-3">
-              <HighradiusInput
+              <Input
                 label="Bank Statement Date"
                 type="date"
                 value={form.bankStatementDate}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('bankStatementDate', e.target.value)}
                 className="flex-1"
               />
-              <HighradiusInput
+              <Input
                 label="Bank Statement Reference"
                 value={form.bankStatementRef}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => set('bankStatementRef', e.target.value)}
@@ -213,16 +213,16 @@ export default function InvestigationModal({ transaction: tx, isOpen, onClose, o
             </div>
 
             {isCashbook && (<>
-              <HighradiusSelect
+              <Select
                 label="Void / Cancel / Reverse?"
                 value={form.voidCancelReverse}
                 onChange={(e: React.ChangeEvent<HTMLSelectElement>) => set('voidCancelReverse', e.target.value)}
               >
                 <option>No</option>
                 <option>Yes</option>
-              </HighradiusSelect>
+              </Select>
               {form.voidCancelReverse === 'Yes' && (
-                <HighradiusTextarea
+                <Textarea
                   label="Reason *"
                   value={form.reason}
                   onChange={e => set('reason', e.target.value)}
@@ -234,7 +234,7 @@ export default function InvestigationModal({ transaction: tx, isOpen, onClose, o
           </>)}
 
           {/* ── Common notes ── */}
-          <HighradiusTextarea
+          <Textarea
             label="Notes (optional)"
             value={form.notes}
             onChange={e => set('notes', e.target.value)}
@@ -246,13 +246,13 @@ export default function InvestigationModal({ transaction: tx, isOpen, onClose, o
         {error && <p className="px-6 pt-1 text-sm text-red-600">{error}</p>}
 
         <div className="px-6 py-4 border-t border-gray-100 flex gap-3">
-          <HighradiusButton onPress={onClose} variant="secondary" className="flex-1">Cancel</HighradiusButton>
-          <HighradiusButton onPress={handleSubmit} variant="primary" isDisabled={submitting} className="flex-1 bg-green-600 border-green-600 hover:bg-green-700">
+          <Button onPress={onClose} variant="secondary" className="flex-1">Cancel</Button>
+          <Button onPress={handleSubmit} variant="primary" isDisabled={submitting} className="flex-1 bg-green-600 border-green-600 hover:bg-green-700">
             <CheckCircle className="w-4 h-4" />
             {submitting ? 'Submitting…' : 'Submit & Resolve'}
-          </HighradiusButton>
+          </Button>
         </div>
       </div>
-    </HighradiusDialog>
+    </Dialog>
   );
 }

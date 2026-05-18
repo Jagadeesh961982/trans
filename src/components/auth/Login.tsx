@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Shield01, Eye, EyeOff, AlertCircle } from '@untitledui/icons';
-import { HighradiusButton } from '../ui/HighradiusButton';
-import { HighradiusInput } from '../ui/HighradiusInput';
+import { Shield01, Eye, EyeOff, AlertCircle } from '../ui/Icons';
+import { Button } from '../ui/Button';
+import { Input } from '../ui/Input';
 
 const DEMO = [
   { role: 'Admin',         email: 'admin@aviva.com',    password: 'admin123', cls: 'border-purple-200 bg-purple-50 text-purple-700' },
@@ -52,7 +52,7 @@ export default function Login() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <HighradiusInput
+            <Input
               label="Email address"
               type="email"
               value={email}
@@ -62,7 +62,7 @@ export default function Login() {
             />
 
             <div className="relative">
-              <HighradiusInput
+              <Input
                 label="Password"
                 type={showPwd ? 'text' : 'password'}
                 value={password}
@@ -71,19 +71,19 @@ export default function Login() {
                 placeholder="••••••••"
                 inputClassName="pr-10"
               />
-              <HighradiusButton
+              <Button
                 type="button"
                 onPress={() => setShowPwd(v => !v)}
                 variant="ghost"
                 className="absolute right-3 bottom-2.5 p-0 border-0 text-gray-400 hover:text-gray-600"
               >
                 {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </HighradiusButton>
+              </Button>
             </div>
 
-            <HighradiusButton type="submit" variant="primary" isDisabled={loading} className="w-full justify-center py-2.5 mt-1">
+            <Button type="submit" variant="primary" isDisabled={loading} className="w-full justify-center py-2.5 mt-1">
               {loading ? 'Signing in…' : 'Sign in'}
-            </HighradiusButton>
+            </Button>
           </form>
 
           {/* Demo creds */}
@@ -91,7 +91,7 @@ export default function Login() {
             <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-3">Demo credentials — click to fill</p>
             <div className="space-y-2">
               {DEMO.map(d => (
-                <HighradiusButton
+                <Button
                   key={d.role}
                   type="button"
                   onPress={() => { setEmail(d.email); setPassword(d.password); setError(''); }}
@@ -100,7 +100,7 @@ export default function Login() {
                 >
                   <span>{d.role}</span>
                   <span className="font-mono text-xs opacity-70">{d.email}</span>
-                </HighradiusButton>
+                </Button>
               ))}
             </div>
           </div>

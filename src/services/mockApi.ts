@@ -680,7 +680,7 @@ export async function getDashboardMetrics() {
   const byType = ['Bank', 'Cashbook', 'Partial', 'CC/SUP'].map(type => ({ type, count: store.filter(t => t.type === type).length }));
   const resolved = store.filter(t => t.workflowStatus === 'RESOLVED');
   const avgDays = resolved.length ? (resolved.reduce((s, t) => s + (new Date(t.updatedAt).getTime() - new Date(t.createdAt).getTime()) / 86400000, 0) / resolved.length).toFixed(1) : 0;
-  const last7 = Array.from({ length: 7 }, (_, i) => { const d = new Date('2026-04-27'); d.setDate(d.getDate() - (6 - i)); const ds = d.toISOString().slice(0, 10); return { date: ds, count: store.filter(t => t.date === ds).length }; });
+  const today = new Date(); const last7 = Array.from({ length: 7 }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() - (6 - i)); const ds = d.toISOString().slice(0, 10); return { date: ds, count: store.filter(t => t.date === ds).length }; });
   return { byStatus, byType, totalTransactions: store.length, totalAmount: store.reduce((s, t) => s + t.totalAmount, 0), avgResolutionDays: avgDays, last7Days: last7 };
 }
 

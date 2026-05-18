@@ -1,5 +1,5 @@
-import { Bell01, HelpCircle } from '@untitledui/icons';
-import { UiButton } from './ui/controls';
+import { Bell01, HelpCircle } from './ui/Icons';
+import { Button } from './ui/Button';
 import { useAuth } from '../context/AuthContext';
 
 const ROLE_COLOR: Record<string, string> = {
@@ -24,13 +24,13 @@ export default function Header({ title, subtitle }: Props) {
       </div>
 
       <div className="flex items-center gap-3">
-        <UiButton className="relative p-2 border-0 text-gray-500" variant="ghost">
+        <Button className="relative p-2 border-0 text-gray-500" variant="ghost">
           <Bell01 className="w-5 h-5" />
           <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-brand-600 rounded-full border-2 border-white" />
-        </UiButton>
-        <UiButton className="p-2 border-0 text-gray-500" variant="ghost">
+        </Button>
+        <Button className="p-2 border-0 text-gray-500" variant="ghost">
           <HelpCircle className="w-5 h-5" />
-        </UiButton>
+        </Button>
         <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold cursor-pointer ${ROLE_COLOR[currentUser?.role ?? ''] ?? 'bg-gray-100 text-gray-600'}`}>
           {currentUser?.avatar ?? '?'}
         </div>

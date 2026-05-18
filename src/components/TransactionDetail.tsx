@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { HighradiusBadge as Badge } from './ui/HighradiusBadge';
-import { HighradiusButton } from './ui/HighradiusButton';
-import { HighradiusInput } from './ui/HighradiusInput';
+import { Badge } from './ui/Badge';
+import { Button } from './ui/Button';
+import { Input } from './ui/Input';
 import { useAuth } from '../context/AuthContext';
 import { getTransactionById, addComment } from '../services/mockApi';
 import type { Transaction, Comment, AuditEntry } from '../types';
@@ -151,7 +151,7 @@ export default function TransactionDetail({ transactions, selectedIndex, onIndex
             {idx + 1} of {total} Transaction Details
           </span>
           <div className="flex items-center gap-2">
-            <HighradiusButton
+            <Button
               onPress={() => onIndexChange(Math.max(0, idx - 1))}
               isDisabled={idx <= 0}
               variant="ghost"
@@ -161,8 +161,8 @@ export default function TransactionDetail({ transactions, selectedIndex, onIndex
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
               </svg>
               Previous
-            </HighradiusButton>
-            <HighradiusButton
+            </Button>
+            <Button
               onPress={() => onIndexChange(Math.min(total - 1, idx + 1))}
               isDisabled={idx >= total - 1}
               variant="ghost"
@@ -172,13 +172,13 @@ export default function TransactionDetail({ transactions, selectedIndex, onIndex
               <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
               </svg>
-            </HighradiusButton>
+            </Button>
             <div className="w-px h-4 bg-[#e3e6ea] mx-1" />
-            <HighradiusButton onPress={() => onIndexChange(null)} variant="ghost" className="text-[#6b7280] hover:text-[#1a1d23] border-0 p-0">
+            <Button onPress={() => onIndexChange(null)} variant="ghost" className="text-[#6b7280] hover:text-[#1a1d23] border-0 p-0">
               <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
               </svg>
-            </HighradiusButton>
+            </Button>
           </div>
         </div>
 
@@ -196,37 +196,37 @@ export default function TransactionDetail({ transactions, selectedIndex, onIndex
           )}
           <div className="ml-auto flex items-center gap-2">
             {isBanking && !isSubmitted && (
-              <HighradiusButton onPress={() => setShowMark(true)} variant="primary"
+              <Button onPress={() => setShowMark(true)} variant="primary"
                 className="flex items-center gap-1.5 h-8 px-3 text-[12.5px] font-medium">
                 <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
                 Mark completed
-              </HighradiusButton>
+              </Button>
             )}
             {isBanking && isSubmitted && (
-              <HighradiusButton onPress={() => setShowReopen(true)} variant="primary"
+              <Button onPress={() => setShowReopen(true)} variant="primary"
                 className="flex items-center gap-1.5 h-8 px-3 text-[12.5px] font-medium">
                 <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M1 4v6h6M23 20v-6h-6" />
                   <path strokeLinecap="round" strokeLinejoin="round" d="M20.49 9A9 9 0 005.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 013.51 15" />
                 </svg>
                 Reopen
-              </HighradiusButton>
+              </Button>
             )}
             {isBanking && (
-              <HighradiusButton onPress={() => setShowAssign(true)} variant="secondary"
+              <Button onPress={() => setShowAssign(true)} variant="secondary"
                 className="h-8 px-3 text-[12.5px] font-medium text-[#374151]">
                 Assign
-              </HighradiusButton>
+              </Button>
             )}
-            <HighradiusButton variant="ghost" className="w-8 h-8 flex items-center justify-center border border-[#d1d5db] text-[#6b7280] p-0">
+            <Button variant="ghost" className="w-8 h-8 flex items-center justify-center border border-[#d1d5db] text-[#6b7280] p-0">
               <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <circle cx="12" cy="5" r="1" fill="currentColor" />
                 <circle cx="12" cy="12" r="1" fill="currentColor" />
                 <circle cx="12" cy="19" r="1" fill="currentColor" />
               </svg>
-            </HighradiusButton>
+            </Button>
           </div>
         </div>
 
@@ -398,17 +398,17 @@ export default function TransactionDetail({ transactions, selectedIndex, onIndex
                       ))
                     )}
                     <div className="flex gap-2 mt-2">
-                      <HighradiusInput
+                      <Input
                         value={comment}
                         onChange={(e: React.ChangeEvent<HTMLInputElement>) => setComment(e.target.value)}
                         onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleComment(); } }}
                         placeholder="Add a comment…"
                         className="flex-1 h-9 px-3 border border-[#d1d5db] rounded-lg text-[12.5px]"
                       />
-                      <HighradiusButton onPress={handleComment} isDisabled={!comment.trim() || posting}
+                      <Button onPress={handleComment} isDisabled={!comment.trim() || posting}
                         variant="primary" className="h-9 px-3 text-[12.5px]">
                         Send
-                      </HighradiusButton>
+                      </Button>
                     </div>
                   </div>
                 )}

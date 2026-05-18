@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { CreditCardCheck, CheckCircle, AlertCircle, Clock } from '@untitledui/icons';
+import { CreditCardCheck, CheckCircle, AlertCircle, Clock } from '../ui/Icons';
 import Header from '../Header';
 import { getDashboardMetrics } from '../../services/mockApi';
 

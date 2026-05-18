@@ -1,4 +1,4 @@
-import { HighradiusBadge as Badge } from '../components/ui/HighradiusBadge';
+import { Badge } from '../components/ui/Badge';
 import type { DslColumn, Transaction } from '../types';
 
 const fmt = (n: number | undefined | null) =>

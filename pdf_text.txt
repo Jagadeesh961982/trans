@@ -1,0 +1,1636 @@
+Version 1.0 | April 2026
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+R2R – Aviva Banking
+Ingestion Service – Technical Design Document
+
+1. Overview & Purpose
+
+1.1 Document Purpose
+This document provides a comprehensive technical design for the Ingestion Service powering the R2R – Aviva
+Banking Process Transformation platform. It covers the end-to-end flow from external data source polling through
+DSL (Domain Specific Language) driven configuration, parallel batch insertion, and error handling via the Dead
+Letter Queue (DLQ).
+
+1.2 System Context
+The Ingestion Service is the foundation of the R2R platform. It transforms raw bank statement files from multiple
+upstream systems into structured, queryable records across four transaction tables: Bank, Cashbook, Partial
+Matches, and Cards. It is designed to be fully DSL-configured — meaning no code changes are needed to add a
+new transaction type, column, or data source.
+Upstream System
+
+Data Type
+
+Delivery Mechanism
+
+Oracle ERP
+
+Bank & Cashbook transactions
+
+SFTP / API Poll
+
+ABACUS
+
+Additional banking entries
+
+SFTP / API Poll
+
+Blackline
+
+Reconciliation line items
+
+SFTP / API Poll
+
+Data Catalog (DC)
+
+Delta event stream
+
+API (Event-Driven)
+
+BeeHyv | Confidential | Page 1 of 24
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+Version 1.0 | April 2026
+
+2. Architecture Overview
+
+2.1 Architecture Diagram
+The diagram below illustrates the end-to-end architecture of the R2R – Aviva Ingestion Service, from upstream
+data sources through the ingestion pipeline, database layer, and outbound integrations.
+
+2.2 Component Descriptions
+
+BeeHyv | Confidential | Page 2 of 24
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+Version 1.0 | April 2026
+
+The architecture is composed of six logical layers: Upstream Source, Ingestion Service (Spring Boot),
+Configuration and Workflow, Database, Frontend, and Outbound Integrations. Each component and its
+responsibility is described below.
+
+Component
+
+Layer
+
+Responsibility
+
+Data Catalog (DC)
+
+Upstream Source
+
+The upstream source of truth for transaction data.
+Publishes delta events via an event stream or API. The
+Ingestion Service subscribes to these events for real-time
+record updates, and the ERP Sync Scheduler also
+consumes an open items feed from DC to auto-close
+completed records.
+
+Scheduler / Event
+Listener
+
+Ingestion Service
+
+Entry point for the ingestion pipeline. Executes on a
+configurable cron schedule (one per DSL) for batch file
+ingestion, and concurrently listens for real-time delta
+events from the Data Catalog. On trigger, it reads the
+DSL’s sourceApiConfig, fetches the source file, and
+initiates the pipeline stages.
+
+DSL Config Store
+
+Configuration
+
+Holds one JSON DSL per transaction type (Bank,
+Cashbook, Partial Matches, Cards). Read at service
+startup. Governs source API endpoints, column
+definitions, formatter assignments, composite key fields,
+field permissions per role, and mandatory field flags. No
+code change is required to add or modify a transaction
+type — only a DSL update.
+
+File Parser
+
+Ingestion Service
+
+Iterates the incoming file stream row by row, applying the
+mapFileToTableConfig field mappings defined in the
+DSL. Maps each source column name to its target
+database field and determines the data type. Streamed
+processing ensures large files are never fully loaded into
+heap memory.
+
+Formatter Registry
+
+Ingestion Service
+
+A central, stateless registry of named transformation
+functions. Applied per-field during parsing based on the
+DSL formatter attribute. Built-in formatters cover
+CURRENCY (GBP normalisation), DATE (multi-format to
+ISO-8601), EMAIL_TO_NAME (directory lookup),
+STRING_TRIM, and ENUM_VALIDATOR. Any formatter
+failure routes the affected row to the Dead Letter Queue.
+
+Upsert Engine
+
+Ingestion Service
+
+Determines whether each incoming row should be
+INSERTed or UPDATEd by evaluating the composite key
+(fields flagged compositeKey: true in the DSL). Generates
+an INSERT … ON CONFLICT DO UPDATE SET
+statement, ensuring idempotent re-ingestion with no
+duplicate records.
+
+Batch Processor
+
+Ingestion Service
+
+Groups validated rows into configurable batches (default
+500 rows) and submits them to a bounded thread pool
+(default 4 threads) for parallel database writes. Provides
+back-pressure control to prevent out-of-memory errors
+under high load. Each completed batch is logged to
+ingestion_run_log.
+
+BeeHyv | Confidential | Page 3 of 24
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+Version 1.0 | April 2026
+
+Component
+
+Layer
+
+Responsibility
+
+Dead Letter Queue
+(DLQ)
+
+Error Handling
+
+Captures any row that fails formatter validation, type
+checking, or a DB constraint violation. Written to the
+dead_letter_queue PostgreSQL table with full error
+context (error code, failed field, original raw payload, run
+ID). Failed rows are never silently dropped. Admin users
+can inspect and manually retry DLQ records.
+
+Transaction DB
+(PostgreSQL)
+
+Database
+
+The primary persistent store. Contains four tenantprefixed transaction tables (Bank, Cashbook, Partial
+Matches, Cards), each addressable via composite-key
+upsert. Also hosts the ingestion_run_log (per-run audit
+and status), dead_letter_queue, audit_log, and
+transaction_attachments tables. All queries are scoped
+by tenantId.
+
+Workflow Engine
+
+Configuration
+
+A YAML-configured state machine (workflow-config.yml)
+loaded at startup. Every status transition request passes
+through WorkflowEngine.validate() before any DB write.
+Validates actor role, evaluates guards (mandatory field
+completion, reason selection), executes side effects (field
+locking, assignee revert), and writes an audit log entry on
+every transition.
+
+React Web App
+
+Frontend
+
+DSL-driven transaction grid rendered according to the
+column definitions, field permissions, and showHeader
+flags from the DSL. Role-based field rendering ensures
+each user sees only the columns and controls permitted
+for their role. Receives real-time grid-refresh notifications
+via Server-Sent Events (SSE) or WebSocket after each
+ingestion upsert.
+
+LiveCube
+
+Outbound
+
+MI reporting destination. Receives a nightly delta export
+of all ingested and processed transactions via a
+scheduled Spring Batch job. Only rows modified since the
+last successful outbound run (tracked by
+last_modified_at) are transmitted, as a JSON payload
+POSTed to the LiveCube ingest API.
+
+ERP Sync
+Scheduler
+
+Outbound
+
+Runs daily at 02:00 UTC. Fetches the ERP Open Items
+feed and compares it against all COMPLETED
+transactions. Any record absent from the open items feed
+is automatically transitioned to CLOSED, all manual UI
+fields are locked (read_only_override = true), and an
+audit log entry is written. A scheduler execution summary
+is recorded in scheduler_audit_log.
+
+BeeHyv | Confidential | Page 4 of 24
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+Version 1.0 | April 2026
+
+3. DSL Configuration Layer
+
+3.1 What is a DSL?
+A Domain Specific Language (DSL) configuration is a JSON object that governs everything about a transaction
+type. Rather than hard-coding schema or API endpoints in application code, the system reads DSL configurations
+at startup. Any configuration change — new column, changed data type, updated source URL — only requires a
+DSL update followed by a redeployment.
+
+3.2 DSL Scope
+Each transaction type (Bank, Cashbook, Partial Matches, Cards) has its own DSL. A DSL encodes:
+•
+•
+•
+•
+•
+•
+•
+
+Source API configuration (URL, method, payload template, response type)
+Column definitions: field ID, label, data type, field type (static, dropdown, searchable dropdown, etc.)
+Per-column formatter references for validation and data transformation
+Per-column field permissions per user role (BANKING_USER, BUSINESS_USER, SUPERVISOR,
+ADMIN_USER)
+Composite key fields used for upsert logic
+Mandatory field flags used to enforce completion guardrails
+Header visibility flags (showHeader) controlling which columns appear in the grid vs. side pane
+
+3.3 Sample DSL Structure
+{
+"uniqueIdentifier": "DATA_INGESTION.FILE-UPSERT",
+"tableName": "Bank",
+"sourceApiConfig": {
+"method": "POST",
+"url": "{{config.ingestion_api_url}}",
+"payload": "{{config.payload}}",
+"responseType": "FILE"
+},
+"mapFileToTableConfig": [
+{
+"sourceField": "Task Id",
+"targetField": "taskId",
+"type": "string",
+"compositeKey": true,
+"mandatory": false,
+"header": true
+},
+{
+"sourceField": "Amount",
+"targetField": "amount",
+"type": "decimal",
+"formatter": "CURRENCY_FORMATTER",
+"mandatory": true,
+"header": true
+}
+]
+}
+
+BeeHyv | Confidential | Page 5 of 24
+
+Version 1.0 | April 2026
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+3.4 Field Permission Model
+Each column in the DSL carries a fieldPermissions map. This is the single source of truth for access control — the
+backend enforces these permissions when returning data to the frontend:
+"fieldPermissions": {
+"BANKING_USER": "READ_ONLY",
+"BUSINESS_USER": "EDITABLE",
+"SUPERVISOR":
+"READ_ONLY",
+"ADMIN_USER":
+"EDITABLE"
+}
+
+Permission Value
+
+Effect on UI
+
+Effect on API
+
+EDITABLE
+
+Field rendered as input (text, dropdown,
+etc.)
+
+Write accepted
+
+READ_ONLY
+
+Field rendered as plain text
+
+Write rejected (403)
+
+HIDDEN
+
+Field not sent to client
+
+Not included in response
+
+BeeHyv | Confidential | Page 6 of 24
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+Version 1.0 | April 2026
+
+4. Table & Formatter Management
+
+4.1 Table Naming Convention
+Each transaction type maps to a dedicated database table. The tableName field in the DSL determines the
+physical table name. Tenant isolation is achieved by prefixing the table name with the tenant identifier at runtime
+(e.g., aviva_bank, aviva_cashbook). Schema changes are managed through standard migration tooling
+(Liquibase) versioned alongside the DSL — the ingestion service does not auto-apply DDL at startup.
+
+4.2 Formatter Registry
+Formatters are stateless transformation functions registered in a central registry. When a column specifies a
+formatter, the ingestion pipeline looks it up by name and applies it before persisting data. Built-in formatters
+include:
+•
+
+CURRENCY_FORMATTER: Parses and normalises currency strings (handles GBP £ prefix, comma
+separators)
+• DATE_FORMATTER: Parses multiple date formats and converts to ISO-8601 for storage
+• EMAIL_TO_NAME_FORMATTER: Performs a user directory lookup to convert an email address (e.g.,
+caroline.wane@aviva.com) to a display name (Caroline Wane)
+• STRING_TRIM_FORMATTER: Strips leading/trailing whitespace
+• ENUM_VALIDATOR: Rejects values not present in the column's allowed value list
+If any formatter fails for a record, that record is routed to the Dead Letter Queue rather than blocking the entire
+batch.
+
+BeeHyv | Confidential | Page 7 of 24
+
+Version 1.0 | April 2026
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+5. Ingestion Pipeline
+
+5.1 Pipeline Overview
+The ingestion pipeline is triggered by a scheduler — a time-based job (configurable cron expression) that fires at
+a defined interval per DSL. When the scheduler fires, it reads the sourceApiConfig from the DSL, fetches the data
+file from the external source, and drives it through the pipeline stages below. This is not an on-demand or usertriggered process; data enters the system exclusively through the scheduler (for batch files) or through event
+consumption (for real-time DC deltas). Each stage is independently configurable and observable.
+Stage
+
+Description
+
+Key Config
+
+1. File Fetch
+
+Poll the source API defined in DSL sourceApiConfig.
+Response is a FILE stream.
+
+DSL sourceApiConfig.url,
+method, payload
+
+2. File Parse
+
+Parse the file row-by-row using the mapFileToTableConfig
+field mappings.
+
+DSL mapFileToTableConfig
+
+3. Formatter
+Application
+
+Apply registered formatters to each field in each row.
+
+DSL formatter attribute per
+column
+
+4. Upsert
+Resolution
+
+Determine INSERT vs UPDATE using compositeKey
+fields.
+
+DSL compositeKey: true
+
+5. Batch
+Assembly
+
+Group valid rows into batches of BATCH_SIZE.
+
+application.properties:
+ingestion.batch.size
+
+6. Parallel
+Insertion
+
+Submit batches to a thread pool for parallel DB writes.
+
+application.properties:
+ingestion.thread.count
+
+7. DLQ Routing
+
+Invalid / failed rows are written to dead_letter_queue table.
+
+Automatic on any row-level
+failure
+
+5.2 Scheduler Trigger & Source File Fetch
+Each DSL registers its own scheduler entry. The cron expression and polling interval are defined in the DSL's
+sourceApiConfig. When the scheduler fires for a given DSL, the service fetches the source file and begins
+processing. There is no manual trigger path — all batch ingestion is scheduler-initiated.
+SCHEDULER fires for DSL: DATA_INGESTION.FILE-UPSERT (Bank)
+→ Read sourceApiConfig from DSL
+→ Resolve template variables ({{config.ingestion_api_url}}, etc.)
+→ Execute HTTP call to source endpoint
+→ Stream response FILE to parser
+→ Begin pipeline stages 2–7
+
+Properties of the source fetch:
+•
+•
+•
+•
+
+HTTP method: GET or POST as specified in the DSL
+Response type: FILE — streamed directly to the parser; never loaded fully into heap memory
+Authentication: Bearer token injected from the secrets vault at runtime
+Retry policy: 3 attempts with exponential back-off (1s, 2s, 4s); failure beyond retries writes to
+ingestion_run_log with status FAILED and skips the cycle
+
+BeeHyv | Confidential | Page 8 of 24
+
+Version 1.0 | April 2026
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+5.3 Upsert Logic
+Every ingested row is processed as an upsert (INSERT OR UPDATE) rather than a blind insert. The composite
+key is built from all fields in the DSL marked compositeKey: true. If a record with that key already exists in the
+table, it is updated; otherwise it is inserted.
+COMPOSITE KEY = taskId + dataSourceCode + transactionDate
+with a uniquth a ue constraint on the COMPOSITEn the co KEY
+
+INSERT INTO table_name (
+task_id,
+data_source_code,
+transaction_date,
+col1,
+col2
+)
+VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (
+task_id,
+data_source_code,
+transaction_date
+)
+DO UPDATE SET
+col1 = EXCLUDED.col1,
+col2 = EXCLUDED.col2;
+
+5.4 Batch Assembly & Parallel Insertion
+Large ingestion files (potentially tens of thousands of rows) cannot be inserted sequentially without causing
+timeouts. The pipeline splits valid rows into batches and submits them to a configurable thread pool:
+Property
+
+Location
+
+Default
+
+Description
+
+ingestion.batch.size
+
+application.properties
+
+500
+
+Number of rows per DB
+batch
+
+ingestion.thread.count
+
+application.properties
+
+4
+
+Number of parallel
+insertion threads
+
+ingestion.batch.timeout.ms
+
+application.properties
+
+30000
+
+Max ms to wait for a batch
+to complete
+
+The thread pool uses a bounded queue. If all threads are busy and the queue is full, new batches wait (backpressure). This prevents OOM errors under extreme load.
+
+BeeHyv | Confidential | Page 9 of 24
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+DESIGN NOTE
+
+Version 1.0 | April 2026
+
+Batch size and thread count are tuned together. A larger batch size reduces DB round-trips
+but increases per-connection memory. The default 500 x 4 configuration is optimised for the
+expected Aviva data volumes (~50k rows/day).
+
+BeeHyv | Confidential | Page 10 of 24
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+Version 1.0 | April 2026
+
+6. Data Integration Layer
+
+6.1 Inbound: Event-Driven Delta Updates
+In addition to scheduled batch ingestion, the service consumes real-time delta events from the Data Catalog (DC)
+platform via a webhook/event subscription. This keeps the grid up-to-date without waiting for the next scheduled
+poll.
+•
+•
+•
+•
+•
+
+Event Consumption: The service registers a listener on the DC platform's event bus. When a
+transaction is created or modified in DC, a delta event is published
+Payload: The event contains the transaction ID, changed fields, and new values
+Processing: The event is validated against the DSL schema, formatters are applied, and the record is
+upserted immediately
+Real-Time Grid Updates: The UI subscribes to server-sent events (SSE) or WebSocket. The backend
+pushes a grid-refresh notification after the upsert completes
+Consistency Guarantee: Current Assignee and Workflow Status always reflect the most recent ingestion
+event
+
+6.2 Outbound: LiveCube Export
+All ingested and processed transactions are exported to LiveCube for MI reporting. The outbound job runs on a
+configurable schedule (default: nightly).
+Outbound Property
+
+Detail
+
+Scope
+
+ALL transactions across all tables, including system-derived fields (aging,
+status, comments, audit log)
+
+Mechanism
+
+Scheduled Spring Batch job reads from all transaction tables
+
+Delta Transmission
+
+Only rows modified since the last successful outbound job are included
+(tracked via last_modified_at timestamp)
+
+Format
+
+JSON payload POSTed to LiveCube ingest API
+
+Retry
+
+3 retries with exponential back-off on failure; failed batches logged to
+outbound_error_log table
+
+6.3 Open Item Sync (ERP Closure Scheduler)
+The "Closed" status of a transaction is driven by a daily comparison with the ERP's Open Items feed. The
+scheduler runs every day at a configurable time (default: 02:00 UTC).
+SCHEDULER: open-item-sync (runs daily @ 02:00 UTC)
+1. Fetch ERP Open Items file via SFTP
+2. Parse file → build Set<CompositeKey> of open items
+3. For each transaction in status = COMPLETED:
+a. If compositeKey NOT IN openItemsSet:
+→ UPDATE status = CLOSED
+→ SET closed_at = NOW()
+
+BeeHyv | Confidential | Page 11 of 24
+
+Version 1.0 | April 2026
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+→ LOCK all manual UI fields (read_only_override = true)
+→ Emit audit log entry: 'System: Status changed COMPLETED → CLOSED'
+b. Else: leave as COMPLETED
+4. Write scheduler execution summary to scheduler_audit_log
+
+Scheduler Config
+
+Property
+
+Default
+
+Cron expression
+
+scheduler.open-item-sync.cron
+
+002**?
+
+ERP SFTP host
+
+scheduler.erp-sftp.host
+
+(tenant-specific)
+
+ERP SFTP path
+
+scheduler.erp-sftp.path
+
+/open_items/daily.csv
+
+Max records/run
+
+scheduler.open-item-sync.max-records
+
+500000
+
+Alert on failure
+
+scheduler.open-item-sync.alert-email
+
+(ops team distribution)
+
+CRITICAL RULE
+
+Once a transaction reaches CLOSED status, only the automated ingestion pipeline can
+modify it. All manual UI fields are locked (read_only_override = true) and the API rejects
+any write attempt on a CLOSED record with HTTP 423 Locked.
+
+BeeHyv | Confidential | Page 12 of 24
+
+Version 1.0 | April 2026
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+7. Error Handling & Dead Letter Queue
+
+7.1 Dead Letter Queue (DLQ)
+Any row that fails formatter validation, schema type mismatch, or DB constraint violation during ingestion is
+written to a dedicated dead_letter_queue table instead of being silently dropped. This ensures no data is lost and
+every failure is traceable.
+DLQ Column
+
+Type
+
+Description
+
+dlq_id
+
+UUID
+
+Primary key of the DLQ record
+
+source_table
+
+VARCHAR(100)
+
+Target table the row was intended for (e.g., aviva_bank)
+
+dsl_identifier
+
+VARCHAR(200)
+
+The DSL uniqueIdentifier that was processing the file
+
+raw_payload
+
+TEXT / JSONB
+
+The original, unmodified row data from the source file
+
+error_code
+
+VARCHAR(50)
+
+Machine-readable error code (e.g.,
+FORMATTER_FAILED, TYPE_MISMATCH)
+
+error_message
+
+TEXT
+
+Human-readable description of the failure
+
+failed_field_id
+
+VARCHAR(100)
+
+The specific fieldId in the DSL that caused the failure
+(nullable)
+
+ingestion_run_id
+
+UUID
+
+Links to the ingestion_run_log table for batch-level
+correlation
+
+created_at
+
+TIMESTAMP
+
+When the record was written to DLQ
+
+retry_count
+
+INT
+
+Number of re-ingestion attempts made (for manual retry
+flows)
+
+resolved
+
+BOOLEAN
+
+Set to true once a Service Admin manually resolves the
+record
+
+7.2 DLQ Error Codes
+Error Code
+
+Cause
+
+Resolution Path
+
+FORMATTER_FAILED
+
+A formatter (e.g.,
+CURRENCY_FORMATTER) threw an
+exception on the field value
+
+Service Admin corrects source data
+and triggers re-ingestion
+
+TYPE_MISMATCH
+
+Value cannot be cast to the DSLdeclared type (e.g., text where decimal
+expected)
+
+DSL type correction or source data
+fix
+
+EMAIL_LOOKUP_FAILED
+
+EMAIL_TO_NAME_FORMATTER
+could not resolve the email to a user in
+the directory
+
+Service Admin maps the email
+manually or adds the user to the
+directory
+
+COMPOSITE_KEY_NULL
+
+One or more compositeKey fields are
+null, preventing upsert key construction
+
+Source system to provide required
+key fields
+
+BeeHyv | Confidential | Page 13 of 24
+
+Version 1.0 | April 2026
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+Error Code
+
+Cause
+
+Resolution Path
+
+DB_CONSTRAINT_VIOLATION
+
+DB-level constraint (e.g., NOT NULL,
+unique index) violated after all
+formatters passed
+
+Schema review or source data
+correction
+
+BATCH_TIMEOUT
+
+Entire batch exceeded
+ingestion.batch.timeout.ms
+
+Reduce batch size or investigate
+DB performance
+
+6.3 Ingestion Run Log
+Every ingestion run (scheduled or event-triggered) produces a record in the ingestion_run_log table for
+observability:
+TABLE: ingestion_run_log
+run_id
+UUID
+PK
+dsl_identifier VARCHAR(200)
+trigger_type
+ENUM(SCHEDULED, EVENT, MANUAL)
+started_at
+TIMESTAMP
+completed_at
+TIMESTAMP
+total_rows
+INT
+inserted_rows
+INT
+updated_rows
+INT
+dlq_rows
+INT
+status
+ENUM(SUCCESS, PARTIAL, FAILED)
+error_summary
+TEXT
+
+BeeHyv | Confidential | Page 14 of 24
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+Version 1.0 | April 2026
+
+8. UI Integration & DSL-Driven Frontend
+
+7.1 Dynamic Grid & Detail Panel Rendering
+The React frontend contains zero hardcoded column definitions, field labels, input types, or data mappings for any
+transaction type. Every visual element of the grid and the detail side pane is constructed at runtime from the API
+response JSON. This means adding a new column to a transaction type, changing a field from read-only to
+editable, or introducing an entirely new transaction type requires no frontend code change — only a DSL update.
+When a user navigates to a transaction module (Bank, Cashbook, etc.), the UI performs two sequential API calls:
+1. GET /api/dsl/{transactionType}/columns — Returns the ordered list of visible columns (filtered by
+showHeader: Y and the calling user's role). Response drives grid column headers.
+2. POST /api/transactions/{transactionType}/data — Payload contains the requested fieldIds and
+pagination parameters. Backend verifies per-field permissions and returns data as a key-value array of
+rows.
+The UI uses these two responses to build the entire screen at runtime:
+•
+•
+
+•
+
+•
+
+Grid columns: Rendered in order from the columns response. Column header label, sort/filter type, and
+width come directly from the DSL field metadata — no column is pre-defined in the frontend component
+Grid rows: Each row is a flat key-value JSON object (e.g., { taskId: 'T001', amount: '£500', status:
+'Open' }). The UI maps each key to the corresponding column definition from the first call. If a key is
+missing from the response (e.g., because the user's role has HIDDEN permission), the column simply
+renders blank — no error
+Detail side pane: When a row is clicked, the same key-value payload drives the side pane. Fields with
+EDITABLE permission render as the appropriate input component (text input, dropdown, date picker,
+searchable dropdown) determined by the DSL field type. Fields with READ_ONLY permission render as
+plain text. The frontend never decides which component to render — the DSL field type dictates it
+Input components: The frontend maintains a registry of generic input components keyed by DSL type
+(string → TextInput, enum → Dropdown, searchable_dropdown → AsyncSelect, date → DatePicker,
+decimal → NumberInput). Mapping from DSL type to component is the only frontend logic — the actual
+fields rendered are always data-driven
+
+KEY DESIGN
+
+There is no transaction-type-specific React component for Bank, Cashbook, Partial
+Matches, or Cards. There is one generic Grid component and one generic SidePane
+component. Both are entirely data-driven from the API response. This is what makes adding
+a new transaction type a configuration exercise, not a development sprint.
+
+7.2 Field Permission Enforcement (Backend)
+On every data request, the backend re-validates field permissions from the DSL against the authenticated user's
+role. This means the frontend cannot bypass access control by sending a crafted field list — the server will simply
+exclude or reject restricted fields.
+POST /api/transactions/bank/data
+Body: { fieldIds: ['taskId', 'amount', 'status', 'internalNote'], page: 1 }
+// Backend logic:
+
+BeeHyv | Confidential | Page 15 of 24
+
+Version 1.0 | April 2026
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+FOR EACH fieldId in request.fieldIds:
+permission = dsl.getPermission(fieldId, currentUser.role)
+IF permission == HIDDEN: skip (not included in response)
+IF permission == READ_ONLY or EDITABLE: include in response
+Response: [ { taskId: 'T001', amount: '£500.00', status: 'Open' } ]
+// internalNote excluded because BUSINESS_USER has HIDDEN permission
+
+7.3 Column-Level Search & Sort
+The UI provides two search modes per column, driven by the column's DSL type:
+Column Type
+
+Search UI
+
+Backend Query
+
+enum / dropdown
+
+Multi-select dropdown of allowed values
+
+WHERE column IN (...)
+
+string
+
+Free-text input with LIKE
+
+WHERE column LIKE '%term%'
+
+decimal / integer
+
+Operator picker (=, <, >, ≠) + value input
+
+WHERE column {op} {value}
+
+date
+
+Date range picker (from / to)
+
+WHERE column BETWEEN ? AND ?
+
+7.4 UI Preference Persistence
+Column order, visibility preferences, and saved filter segments are stored per user per transaction type in the
+user_preferences table. These preferences are loaded on every grid render, ensuring the layout persists across
+sessions (satisfying UAC #4).
+
+7.5 Partial Matches: Parent-Child Rendering
+The Partial Matches table has a different UI structure from Bank, Cashbook, and Cards. Rather than one row per
+transaction, it uses a Parent-Child pattern driven by the Match ID field in the DSL.
+•
+
+•
+
+•
+
+•
+
+Main Grid (Parent rows): The grid groups contributing transactions by Match ID and displays one
+aggregated header row per group. Aggregated fields (e.g., total amount, record count) are computed
+server-side and returned as part of the header row payload. The frontend renders these identically to any
+other row — no special-casing
+Side Pane (Child table): When a parent row is clicked, the side pane renders a secondary nested table
+instead of the standard field form. This nested table lists all individual N-records that share that Match ID.
+Each child row is its own key-value JSON object and follows the same DSL-driven column rendering as
+the main grid
+Editable fields: Some fields in the child table permit value input. The DSL fieldPermissions map governs
+which fields are EDITABLE vs READ_ONLY at the child-row level, using the same permission model as
+all other transaction types
+Completion logic: A Partial Match group can only be marked COMPLETED when all contributing child
+records are accounted for. The completion reason options for Partial Matches are Receipt Creation or
+Manual Match (Journal Creation is not applicable)
+
+DESIGN NOTE
+
+The parent-child structure is not a special UI mode — it is a DSL flag. A field marked as
+groupByKey: true in the DSL triggers the parent-child rendering. The generic SidePane
+component detects this flag in the response and switches from field-form mode to nestedtable mode. No transaction-type-specific code is required.
+
+BeeHyv | Confidential | Page 16 of 24
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+Version 1.0 | April 2026
+
+8.6 Assignment Logic: Assign To Me & Automated Business User Assignment
+Two assignment paths exist in addition to the standard manual assignment flow from the Banking User:
+•
+
+•
+
+Assign To Me: Exclusively visible to Banking Users. The button appears on any transaction associated
+with the logged-in user's bank accounts, regardless of current assignee. Clicking it immediately sets
+Current Assignee = the Banking User and status = OPEN. This allows a manager to claim an unassigned
+or mis-assigned item without going through the full assignment modal. The action is written to the audit
+trail.
+Automated Business User Assignment from Ingestion Data: Some source files include the Business
+Group and Business User fields pre-populated alongside the Banking User. For these transactions, the
+system ingests both assignments simultaneously. However, the transaction does not automatically move
+to the Business User — it remains with the Banking User (status: OPEN, Current Assignee: Banking
+User) until the Banking User explicitly clicks either Assign To Business (which triggers the normal
+assignment flow using the pre-populated values) or Assign To Me (which keeps it with the Banking User).
+This design ensures the Banking User always has a review checkpoint before work reaches the Business
+team
+
+Scenario
+
+Current Assignee
+After Ingestion
+
+Status
+
+Next Action Available
+
+Banking user in file; no business
+user
+
+Banking User
+
+OPEN
+
+Assign To Me, or manually
+assign to Business
+
+Banking user + Business user both
+in file
+
+Banking User
+
+OPEN
+
+Assign To Business (uses
+pre-filled values), or Assign
+To Me
+
+No banking user / email lookup
+failed
+
+None
+
+NOT_ASSIGNED
+
+Service Admin resolves;
+then Banking User takes
+action
+
+8.7 Collaborative Comments Thread
+Every transaction has a persistent comment thread stored in a dedicated comments table, linked by transaction
+ID. The thread is accessible in the side pane for all user roles.
+•
+
+•
+
+•
+•
+
+•
+
+@mention: Typing "@" in the comment input triggers a server-side typeahead query against the user
+directory, filtered to Banking and Business users with access to that transaction. Selecting a user embeds
+their user ID as a mention token in the comment body
+Notifications: On comment save, the backend identifies all @mentioned user IDs and writes a
+notification record per user to the notifications table. The UI bell icon badge count is driven by a polling
+query (or WebSocket push) against unread notification records. No external email or push service is
+required — notifications are in-app only
+Threading: Replies are supported. Each comment record carries an optional parent_comment_id foreign
+key. The UI renders threaded replies indented under their parent
+Deletion: A user may delete only their own comments. The record is not physically deleted — a
+deleted_at timestamp is set and the comment body is replaced with a tombstone placeholder in the UI.
+The original content is retained in the audit log for compliance
+Audit log: All comment events (created, replied, deleted) are written to the audit_log with the full
+comment body, ensuring a complete record even for deleted comments
+
+BeeHyv | Confidential | Page 17 of 24
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+TABLE: transaction_comments
+comment_id
+UUID
+transaction_id
+VARCHAR
+parent_comment_id UUID
+author_user_id
+VARCHAR
+body
+TEXT
+created_at
+TIMESTAMP
+deleted_at
+TIMESTAMP
+TABLE: notifications
+notification_id
+UUID
+recipient_user_id VARCHAR
+transaction_id
+VARCHAR
+comment_id
+UUID
+read_at
+TIMESTAMP
+created_at
+TIMESTAMP
+
+Version 1.0 | April 2026
+
+PK
+FK → transaction table
+nullable FK → comment_id (for replies)
+
+null until soft-deleted
+
+PK
+FK → transaction_comments
+null until read
+
+7.8 Attachments
+Each transaction supports file attachments (proof of payment, batch breakdowns, etc.) stored against the
+transaction ID.
+•
+•
+•
+
+•
+
+•
+
+Supported types: PDF, Excel (.xlsx, .xls), and image files (PNG, JPEG). File type is validated serverside on upload; the frontend drag-and-drop zone also filters by MIME type as a UX aid
+Storage: Files are stored in object storage (e.g., S3-compatible). The attachment record in the DB stores
+the object key, not the file contents, keeping the transaction tables lean
+Metadata: Each attachment record captures: uploader user ID, uploader display name, upload
+timestamp, file name, file size, and MIME type. This metadata is displayed in the side pane attachment
+list without requiring a fetch from object storage
+Version control: If a file with an identical name is uploaded to the same transaction, the system prompts
+for confirmation before overwriting. On confirmation, the existing object is replaced in object storage and
+the attachment record is updated. The previous version's metadata is retained in the audit log
+Access: All users with access to a transaction (per role-based scoping) can upload and view
+attachments. There is no attachment-level permission beyond transaction-level access
+
+TABLE: transaction_attachments
+attachment_id
+UUID
+transaction_id
+VARCHAR
+object_key
+VARCHAR
+file_name
+VARCHAR
+file_size_bytes
+BIGINT
+mime_type
+VARCHAR
+uploaded_by_id
+VARCHAR
+uploaded_by_name
+VARCHAR
+uploaded_at
+TIMESTAMP
+replaced_at
+TIMESTAMP
+
+PK
+FK → transaction table
+Path in object storage
+
+null unless overwritten
+
+BeeHyv | Confidential | Page 18 of 24
+
+Version 1.0 | April 2026
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+9. Workflow State Machine
+
+9.1 Why We Did Not Use a Workflow Engine (Flowable / Camunda)
+During the design phase, off-the-shelf workflow engines such as Flowable and Camunda were evaluated. Both
+were ultimately ruled out for this product. The reasoning is documented here for future reference.
+Evaluation Criterion
+
+Flowable / Camunda
+
+Our Custom YAML State Machine
+
+Runtime overhead
+
+Requires a dedicated process
+engine runtime, its own schema
+(50+ tables), and a separate
+deployment unit
+
+Zero additional runtime — state
+evaluation is a library call inside the
+existing Spring service
+
+BPMN modelling fit
+
+Optimised for long-running human
+tasks with complex branching,
+timers, sub-processes, and
+compensation flows
+
+Our workflow is a finite set of linear
+status transitions driven by user actions
+— BPMN is significant over-engineering
+for this use case
+
+Tenant-level customisation
+
+Changing a workflow per tenant
+requires deploying a new BPMN
+definition or writing custom
+delegation code
+
+Adding a new status or transition for a
+tenant is a YAML edit — no deployment
+required
+
+Audit trail
+
+Flowable maintains its own history
+tables, creating two parallel audit
+stores (Flowable history + our
+audit_log)
+
+Single audit_log table capturing all fieldlevel deltas; no duplicate stores
+
+Team skill set
+
+Requires BPMN expertise and
+Flowable API knowledge in
+addition to existing Spring Boot
+skills
+
+Transition rules are plain YAML readable
+by any engineer or product manager
+
+Operational complexity
+
+Database migrations for Flowable
+schema changes, Flowable admin
+UI, separate monitoring
+
+State machine is part of the main
+application; no separate operations
+surface
+
+DECISION
+
+The R2R workflow is a bounded, well-defined set of status transitions, not an open-ended
+process orchestration problem. A lightweight YAML-configured state machine embedded in
+the application gives us full control, zero additional operational surface, and tenant-level
+configurability — none of which Flowable or Camunda provide without significant effort.
+
+9.2 YAML-Configured State Transition Model
+All valid state transitions are declared in a workflow configuration YAML file (workflow-config.yml), loaded at
+application startup. The application never hard-codes a transition; every status change is validated against this file
+at runtime. Adding a new status (e.g., ON_HOLD) requires only a YAML edit and a restart — no Java code
+changes.
+# workflow-config.yml
+# Each entry defines a legal transition.
+# actor: SYSTEM | BANKING_USER | BUSINESS_USER | ADMIN_USER
+
+BeeHyv | Confidential | Page 19 of 24
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+Version 1.0 | April 2026
+
+# guards: optional pre-conditions that must be satisfied before the transition is allowed
+transitions:
+- id: INGEST_WITH_USER
+from: null
+to: OPEN
+actor: SYSTEM
+trigger: INGESTION_COMPLETE
+description: Ingestion file contains a resolved banking user
+- id: INGEST_NO_USER
+from: null
+to: NOT_ASSIGNED
+actor: SYSTEM
+trigger: INGESTION_COMPLETE
+description: No banking user in file or email lookup failed
+- id: ASSIGN_TO_BUSINESS
+from: OPEN
+to: OPEN
+actor: BANKING_USER
+trigger: ASSIGN_ACTION
+description: Banking user assigns or re-assigns to a business group/user
+- id: SUBMIT_FOR_REVIEW
+from: OPEN
+to: BANKING_REVIEW
+actor: BUSINESS_USER
+trigger: SUBMIT_ACTION
+description: Business user submits allocation details for banking review
+- id: DIRECT_COMPLETE
+from: OPEN
+to: COMPLETED
+actor: BANKING_USER
+trigger: COMPLETE_ACTION
+guards:
+- MANDATORY_FIELDS_FILLED
+- COMPLETION_REASON_SELECTED
+description: Banking user resolves own item without involving business user
+- id: REJECT_TO_BANKING
+from: OPEN
+to: REJECTED
+actor: BUSINESS_USER
+trigger: REJECT_ACTION
+description: Business user rejects mis-assigned transaction back to banking pool
+- id: REASSIGN_FROM_REJECTED
+from: REJECTED
+to: OPEN
+actor: BANKING_USER
+trigger: ASSIGN_ACTION
+description: Banking user re-assigns rejected item to correct group
+- id: COMPLETE_AFTER_REVIEW
+from: BANKING_REVIEW
+to: COMPLETED
+actor: BANKING_USER
+trigger: COMPLETE_ACTION
+guards:
+
+BeeHyv | Confidential | Page 20 of 24
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+Version 1.0 | April 2026
+
+- MANDATORY_FIELDS_FILLED
+- COMPLETION_REASON_SELECTED
+description: Banking user validates submission and marks complete
+- id: REOPEN_COMPLETED
+from: COMPLETED
+to: OPEN
+actor: [BANKING_USER, ADMIN_USER]
+trigger: REOPEN_ACTION
+sideEffects:
+- REVERT_ASSIGNEE_TO_BANKING_USER
+description: Safety valve — manager or admin re-opens a completed item
+- id: AUTO_CLOSE
+from: COMPLETED
+to: CLOSED
+actor: SYSTEM
+trigger: OPEN_ITEM_SYNC
+description: Daily ERP sync — item absent from open items feed
+sideEffects:
+- LOCK_ALL_MANUAL_FIELDS
+
+9.3 Runtime Transition Enforcement
+Every state-changing API call goes through a single WorkflowEngine.validate() method before any DB write is
+attempted:
+POST /api/transactions/{id}/transition
+Body: { action: 'COMPLETE_ACTION', completionReason: 'JOURNAL_CREATION' }
+WorkflowEngine.validate(transactionId, action, currentUser):
+1. Load current status from DB
+2. Load matching transitions from YAML where:
+from == currentStatus AND trigger == action
+3. Verify actor role is in transition.actor list
+→ HTTP 403 if not permitted
+4. Evaluate each guard in transition.guards:
+MANDATORY_FIELDS_FILLED → check DSL mandatoryToUpdate fields
+COMPLETION_REASON_SELECTED → verify reason payload present
+→ HTTP 422 { error: 'GUARD_FAILED', guard: '...' } if any guard fails
+5. Execute transition:
+UPDATE status = transition.to
+Execute sideEffects (e.g., REVERT_ASSIGNEE, LOCK_FIELDS)
+6. Write audit log entry (old status → new status, actor, timestamp)
+
+9.4 Status Definitions
+Status
+
+Who Sets It
+
+Description
+
+NOT_ASSIGNED
+
+System (ingestion)
+
+Banking user email resolved but no business user
+assigned yet
+
+OPEN
+
+System / Banking User
+
+Assigned and actively being worked
+
+BANKING_REVIEW
+
+System (on submission)
+
+Business user submitted; awaiting banking
+manager validation
+
+BeeHyv | Confidential | Page 21 of 24
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+Version 1.0 | April 2026
+
+Status
+
+Who Sets It
+
+Description
+
+REJECTED
+
+Business User
+
+Returned to banking pool — mis-assignment
+identified
+
+COMPLETED
+
+Banking User (Manager)
+
+All validations passed; completion reason recorded
+
+CLOSED
+
+System (Open Item Sync)
+
+Confirmed cleared in ERP; all fields locked
+
+ON_HOLD
+
+Future — YAML addition only
+
+Not in v1.0 scope; add one YAML block to enable
+
+BeeHyv | Confidential | Page 22 of 24
+
+Version 1.0 | April 2026
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+10. Security & Access Control
+
+10.1 Role-Based Access Summary
+Capability
+
+BUSINESS_USER
+
+BANKING_USER
+
+SUPERVISOR
+
+ADMIN_USER
+
+View Transactions
+
+Own group only
+
+Own bank
+accounts
+
+All (read-only)
+
+Full access
+
+Edit Fields
+
+Own open items
+
+Own bank
+transactions
+
+None
+
+Full override
+
+Assign / Re-assign
+
+To other business
+users or reject
+
+Full assignment
+
+None
+
+Full override
+
+Complete Transaction
+
+No
+
+Yes (mandatory
+field check)
+
+No
+
+Full override
+
+Re-open Completed
+
+No
+
+Yes (Manager role)
+
+No
+
+Yes
+
+View Audit Log
+
+Yes
+
+Yes
+
+Yes
+
+Yes
+
+Manage DSL / Tenants
+
+No
+
+No
+
+No
+
+Yes
+
+Access Closed Items
+
+Read-only
+
+Read-only
+
+Read-only
+
+Full access
+
+10.2 API Security
+•
+•
+•
+•
+•
+
+All endpoints require a valid JWT bearer token
+Role is extracted from the JWT claims and cross-referenced with the DSL fieldPermissions on every data
+read/write
+Tenant isolation: all DB queries are scoped by tenantId extracted from the JWT
+CLOSED records return HTTP 423 Locked for any write attempt, regardless of role
+DLQ and admin endpoints require ADMIN_USER role; 403 Forbidden returned otherwise
+
+BeeHyv | Confidential | Page 23 of 24
+
+Version 1.0 | April 2026
+
+R2R – Aviva Banking: Ingestion Service Technical Design
+
+11. Non-Functional Requirements
+NFR
+
+Target
+
+Mechanism
+
+Ingestion throughput
+
+≥ 50,000 rows / ingestion run in <
+10 min
+
+Parallel batch insertion, configurable
+thread pool
+
+API response time (grid)
+
+P95 < 500 ms
+
+DB indexing on composite keys, status,
+current_assignee
+
+UI field update latency
+
+< 200 ms for side pane save
+
+Optimistic locking, async audit log write
+
+Open Item Sync duration
+
+< 30 min for 500k records
+
+Bulk JDBC update, indexed composite
+key lookup
+
+DLQ visibility
+
+Failed rows visible to admin within
+1 min
+
+Real-time DLQ insert; admin dashboard
+polls every 30s
+
+Audit log retention
+
+Minimum 7 years (Aviva
+compliance)
+
+Partitioned audit_log table; archive to
+cold storage after 1 year
+
+BeeHyv | Confidential | Page 24 of 24
+
+

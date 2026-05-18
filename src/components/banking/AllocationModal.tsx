@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { SearchLg, UserPlus01, XClose, CheckCircle } from '@untitledui/icons';
-import { HighradiusButton } from '../ui/HighradiusButton';
-import { HighradiusInput } from '../ui/HighradiusInput';
-import { HighradiusTextarea } from '../ui/HighradiusTextarea';
-import { HighradiusDialog } from '../ui/HighradiusDialog';
-import { HighradiusAvatar } from '../ui/HighradiusAvatar';
+import { SearchLg, UserPlus01, XClose, CheckCircle } from '../ui/Icons';
+import { Button } from '../ui/Button';
+import { Input } from '../ui/Input';
+import { Textarea } from '../ui/Textarea';
+import { Dialog } from '../ui/Dialog';
+import { Avatar } from '../ui/Avatar';
 import { getBusinessUsers, allocateTransaction } from '../../services/mockApi';
 import { useAuth } from '../../context/AuthContext';
 import type { Transaction, User } from '../../types';
@@ -55,7 +55,7 @@ export default function AllocationModal({ transaction: tx, isOpen, onClose, onSu
   };
 
   return (
-    <HighradiusDialog isOpen={isOpen} onOpenChange={open => { if (!open) onClose(); }}>
+    <Dialog isOpen={isOpen} onOpenChange={open => { if (!open) onClose(); }}>
       <div className="flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-gray-100">
@@ -63,9 +63,9 @@ export default function AllocationModal({ transaction: tx, isOpen, onClose, onSu
             <h2 className="text-lg font-semibold text-gray-900">Allocate Transaction</h2>
             <p className="text-sm text-gray-500 mt-0.5">{tx.taskId} · {String(tx.narrative ?? tx.description ?? '')}</p>
           </div>
-          <HighradiusButton onPress={onClose} variant="ghost" className="p-2 border-0">
+          <Button onPress={onClose} variant="ghost" className="p-2 border-0">
             <XClose className="w-5 h-5" />
-          </HighradiusButton>
+          </Button>
         </div>
 
         {/* Amount banner */}
@@ -82,7 +82,7 @@ export default function AllocationModal({ transaction: tx, isOpen, onClose, onSu
           <label className="block text-sm font-medium text-gray-700 mb-1.5">Search Business Users</label>
           <div className="relative">
             <SearchLg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-            <HighradiusInput
+            <Input
               ref={searchRef}
               value={search}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)}
@@ -101,19 +101,19 @@ export default function AllocationModal({ transaction: tx, isOpen, onClose, onSu
           ) : (
             <div className="space-y-1">
               {users.map(u => (
-                <HighradiusButton key={u.id} onPress={() => setSelected(u)}
+                <Button key={u.id} onPress={() => setSelected(u)}
                   variant="ghost"
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-colors text-left ${
                     selected?.id === u.id ? 'border-brand-500 bg-brand-50' : 'border-transparent hover:bg-gray-50'
                   }`}
                 >
-                  <HighradiusAvatar name={u.name} />
+                  <Avatar name={u.name} />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-gray-900">{u.name}</p>
                     <p className="text-xs text-gray-500 truncate">{u.department} · {u.businessUnit}</p>
                   </div>
                   {selected?.id === u.id && <CheckCircle className="w-4 h-4 text-brand-600 flex-shrink-0" />}
-                </HighradiusButton>
+                </Button>
               ))}
             </div>
           )}
@@ -121,7 +121,7 @@ export default function AllocationModal({ transaction: tx, isOpen, onClose, onSu
 
         {/* Notes */}
         <div className="px-6 pt-2">
-          <HighradiusTextarea
+          <Textarea
             label="Notes (optional)"
             value={notes}
             onChange={e => setNotes(e.target.value)}
@@ -134,13 +134,13 @@ export default function AllocationModal({ transaction: tx, isOpen, onClose, onSu
 
         {/* Footer */}
         <div className="px-6 py-4 border-t border-gray-100 flex gap-3 mt-2">
-          <HighradiusButton onPress={onClose} variant="secondary" className="flex-1">Cancel</HighradiusButton>
-          <HighradiusButton onPress={handleAllocate} variant="primary" isDisabled={!selected || submitting} className="flex-1">
+          <Button onPress={onClose} variant="secondary" className="flex-1">Cancel</Button>
+          <Button onPress={handleAllocate} variant="primary" isDisabled={!selected || submitting} className="flex-1">
             <UserPlus01 className="w-4 h-4" />
             {submitting ? 'Allocating…' : `Allocate${selected ? ` to ${selected.name.split(' ')[0]}` : ''}`}
-          </HighradiusButton>
+          </Button>
         </div>
       </div>
-    </HighradiusDialog>
+    </Dialog>
   );
 }

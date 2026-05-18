@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Trash01, XClose, GitBranch01, SearchLg } from '@untitledui/icons';
-import { HighradiusButton } from '../ui/HighradiusButton';
-import { HighradiusInput } from '../ui/HighradiusInput';
-import { HighradiusDialog } from '../ui/HighradiusDialog';
-import { HighradiusAvatar } from '../ui/HighradiusAvatar';
+import { Plus, Trash01, XClose, GitBranch01, SearchLg } from '../ui/Icons';
+import { Button } from '../ui/Button';
+import { Input } from '../ui/Input';
+import { Dialog } from '../ui/Dialog';
+import { Avatar } from '../ui/Avatar';
 import { getBusinessUsers, splitTransaction } from '../../services/mockApi';
 import { useAuth } from '../../context/AuthContext';
 import type { Transaction, User } from '../../types';
@@ -73,7 +73,7 @@ export default function SplitModal({ transaction: tx, isOpen, onClose, onSuccess
   const totalAmount = (tx?.totalAmount as number) || 0;
 
   return (
-    <HighradiusDialog isOpen={isOpen} onOpenChange={open => { if (!open) onClose(); }} width="max-w-2xl">
+    <Dialog isOpen={isOpen} onOpenChange={open => { if (!open) onClose(); }} width="max-w-2xl">
       <div className="flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-gray-100">
@@ -81,7 +81,7 @@ export default function SplitModal({ transaction: tx, isOpen, onClose, onSuccess
             <h2 className="text-lg font-semibold text-gray-900">Split Transaction</h2>
             <p className="text-sm text-gray-500 mt-0.5">{tx.taskId} · Total: {fmt(totalAmount)} {tx.currency as string}</p>
           </div>
-          <HighradiusButton onPress={onClose} variant="ghost" className="p-2 border-0"><XClose className="w-5 h-5" /></HighradiusButton>
+          <Button onPress={onClose} variant="ghost" className="p-2 border-0"><XClose className="w-5 h-5" /></Button>
         </div>
 
         {/* Balance bar */}
@@ -105,7 +105,7 @@ export default function SplitModal({ transaction: tx, isOpen, onClose, onSuccess
         <div className="px-6 pt-4 pb-2">
           <div className="relative">
             <SearchLg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-            <HighradiusInput
+            <Input
               value={search}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)}
               placeholder="Search business users…"
@@ -123,15 +123,15 @@ export default function SplitModal({ transaction: tx, isOpen, onClose, onSuccess
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold text-gray-700">Split {i + 1}</span>
                   {splits.length > 1 && (
-                    <HighradiusButton onPress={() => removeSplit(i)} variant="ghost" className="p-1 border-0 text-red-400 hover:text-red-600 hover:bg-red-50">
+                    <Button onPress={() => removeSplit(i)} variant="ghost" className="p-1 border-0 text-red-400 hover:text-red-600 hover:bg-red-50">
                       <Trash01 className="w-4 h-4" />
-                    </HighradiusButton>
+                    </Button>
                   )}
                 </div>
                 <div className="flex gap-3">
                   <div className="flex-1">
                     <label className="block text-xs font-medium text-gray-600 mb-1">Amount ({tx.currency as string})</label>
-                    <HighradiusInput
+                    <Input
                       type="number"
                       min="0"
                       step="0.01"
@@ -142,11 +142,11 @@ export default function SplitModal({ transaction: tx, isOpen, onClose, onSuccess
                     />
                   </div>
                   {remaining > 0 && !split.amount && (
-                    <HighradiusButton onPress={() => updateSplit(i, 'amount', remaining.toFixed(2))}
+                    <Button onPress={() => updateSplit(i, 'amount', remaining.toFixed(2))}
                       variant="ghost"
                       className="self-end mb-px text-xs text-brand-600 hover:text-brand-700 font-medium whitespace-nowrap border-0">
                       Use remaining
-                    </HighradiusButton>
+                    </Button>
                   )}
                 </div>
 
@@ -154,27 +154,27 @@ export default function SplitModal({ transaction: tx, isOpen, onClose, onSuccess
                   <label className="block text-xs font-medium text-gray-600 mb-1.5">Assign to</label>
                   {assignedUser ? (
                     <div className="flex items-center gap-2 p-2 border border-brand-200 bg-brand-50 rounded-lg">
-                      <HighradiusAvatar name={assignedUser.name} />
+                      <Avatar name={assignedUser.name} />
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-gray-900">{assignedUser.name}</p>
                         <p className="text-xs text-gray-500">{assignedUser.businessUnit}</p>
                       </div>
-                      <HighradiusButton onPress={() => updateSplit(i, 'assignedToUserId', '')} variant="ghost" className="p-0 border-0 text-gray-400 hover:text-gray-600">
+                      <Button onPress={() => updateSplit(i, 'assignedToUserId', '')} variant="ghost" className="p-0 border-0 text-gray-400 hover:text-gray-600">
                         <XClose className="w-4 h-4" />
-                      </HighradiusButton>
+                      </Button>
                     </div>
                   ) : (
                     <div className="grid grid-cols-2 gap-1 max-h-28 overflow-y-auto border border-gray-200 rounded-lg p-1 bg-white">
                       {users.map(u => (
-                        <HighradiusButton key={u.id} onPress={() => updateSplit(i, 'assignedToUserId', u.id)}
+                        <Button key={u.id} onPress={() => updateSplit(i, 'assignedToUserId', u.id)}
                           variant="ghost"
                           className="flex items-center gap-2 p-2 rounded-md hover:bg-gray-50 text-left border-0">
-                          <HighradiusAvatar name={u.name} />
+                          <Avatar name={u.name} />
                           <div className="min-w-0">
                             <p className="text-xs font-medium text-gray-900 truncate">{u.name}</p>
                             <p className="text-xs text-gray-400 truncate">{u.businessUnit}</p>
                           </div>
-                        </HighradiusButton>
+                        </Button>
                       ))}
                     </div>
                   )}
@@ -184,7 +184,7 @@ export default function SplitModal({ transaction: tx, isOpen, onClose, onSuccess
                   <label className="block text-xs font-medium text-gray-600 mb-1">
                     Notes <span className="font-normal text-gray-400">(optional)</span>
                   </label>
-                  <HighradiusInput
+                  <Input
                     value={split.notes}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateSplit(i, 'notes', e.target.value)}
                     placeholder="Context for assignee…"
@@ -195,21 +195,21 @@ export default function SplitModal({ transaction: tx, isOpen, onClose, onSuccess
             );
           })}
 
-          <HighradiusButton onPress={addSplit} variant="secondary" className="w-full justify-center py-2.5 border-dashed">
+          <Button onPress={addSplit} variant="secondary" className="w-full justify-center py-2.5 border-dashed">
             <Plus className="w-4 h-4" /> Add Split
-          </HighradiusButton>
+          </Button>
         </div>
 
         {error && <p className="px-6 pt-1 text-sm text-red-600">{error}</p>}
 
         <div className="px-6 py-4 border-t border-gray-100 flex gap-3">
-          <HighradiusButton onPress={onClose} variant="secondary" className="flex-1">Cancel</HighradiusButton>
-          <HighradiusButton onPress={handleSubmit} variant="primary" isDisabled={submitting || !isBalanced} className="flex-1">
+          <Button onPress={onClose} variant="secondary" className="flex-1">Cancel</Button>
+          <Button onPress={handleSubmit} variant="primary" isDisabled={submitting || !isBalanced} className="flex-1">
             <GitBranch01 className="w-4 h-4" />
             {submitting ? 'Splitting…' : 'Confirm Split'}
-          </HighradiusButton>
+          </Button>
         </div>
       </div>
-    </HighradiusDialog>
+    </Dialog>
   );
 }

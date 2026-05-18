@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import {
   Home01, Users01, LogOut01,
   CreditCardCheck, FileSearch01, Shield01, Activity,
-} from '@untitledui/icons';
+} from './ui/Icons';
 import { useAuth } from '../context/AuthContext';
 
 interface NavItem {
